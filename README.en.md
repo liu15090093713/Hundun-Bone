@@ -1,6 +1,8 @@
 <div align="center">
 
-# Hundun-Bone
+<img src="docs/images/logo.png" alt="Hundun" width="220" />
+
+# Hundun-Bone · 一五馄饨
 
 **Account, permission and feedback management — Spring Boot 3 + Vue 3**
 
@@ -150,11 +152,21 @@ Known issues are documented in the [中文 README](README.md#已知问题) — i
 
 ## Screenshots
 
-| | |
+Hand-drawn dumpling theme throughout: paper-beige background, ochre-red accents, handwritten Chinese type.
+
+| Sign in and sign up | |
 | --- | --- |
 | ![login](docs/images/01-login.jpg) | ![register](docs/images/02-register.jpg) |
-| ![feedback](docs/images/03-feedback.jpg) | ![profile](docs/images/04-profile.jpg) |
-| ![admin users](docs/images/05-admin-users.jpg) | ![admin feedback](docs/images/06-admin-feedback.jpg) |
+
+| User side | |
+| --- | --- |
+| ![profile](docs/images/04-profile-account.jpg) | ![edit field](docs/images/05-profile-edit.jpg) |
+| ![avatar](docs/images/06-profile-avatar.jpg) | ![feedback](docs/images/03-feedback.jpg) |
+
+| Admin console | |
+| --- | --- |
+| ![admin users](docs/images/07-admin-users.jpg) | ![admin feedback](docs/images/08-admin-feedback.jpg) |
+| ![admin invite](docs/images/09-admin-invite.jpg) | |
 
 ---
 

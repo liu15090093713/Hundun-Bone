@@ -1,6 +1,8 @@
 <div align="center">
 
-# Hundun-Bone · 馄饨骨架
+<img src="docs/images/logo.png" alt="一五馄饨" width="220" />
+
+# 一五馄饨 · Hundun-Bone
 
 **Spring Boot 3 + Vue 3 的账号 · 权限 · 反馈管理系统**
 
@@ -350,7 +352,7 @@ pnpm dev
 │   └── school/                               # 项目最初的课程策划文档（历史留档）
 ├── docs/
 │   ├── API.md                                # 全量接口文档
-│   └── images/                               # 运行截图
+│   └── images/                               # 运行截图（9 张）与 logo
 ├── README.md
 ├── README.en.md
 └── LICENSE                                   # 木兰宽松许可证第 2 版
@@ -373,18 +375,40 @@ pnpm dev
 
 ## 运行截图
 
+整套界面是手绘馄饨风格：米黄纸感底纹、赭红主色、手写体中文。下面九张图按「登录注册 → 用户端 → 管理端」排列。
+
+### 登录与注册
+
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/01-login.jpg" alt="登录页" /><br /><sub>登录页 · 四种登录方式切换</sub></td>
-    <td width="50%"><img src="docs/images/02-register.jpg" alt="注册页" /><br /><sub>注册 · 可切换为管理员邀请码注册</sub></td>
+    <td width="50%"><img src="docs/images/01-login.jpg" alt="登录页" /><br /><sub>登录 · 左侧竖排切换四种登录方式，默认走邮箱验证码</sub></td>
+    <td width="50%"><img src="docs/images/02-register.jpg" alt="注册页" /><br /><sub>注册 · 底部可切换成「管理员邀请码注册」</sub></td>
+  </tr>
+</table>
+
+### 用户端
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/04-profile-account.jpg" alt="个人中心" /><br /><sub>账号管理 · 每个字段配一句白话注解，点哪项哪项浮起，其余下沉</sub></td>
+    <td width="50%"><img src="docs/images/05-profile-edit.jpg" alt="修改字段" /><br /><sub>修改字段 · 信封掉落式表单，改哪一项都得先输密码确认</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/images/03-feedback.jpg" alt="帮助与反馈" /><br /><sub>帮助与反馈 · 用户提交入口</sub></td>
-    <td width="50%"><img src="docs/images/04-profile.jpg" alt="个人中心" /><br /><sub>个人中心 · 账号管理与头像</sub></td>
+    <td width="50%"><img src="docs/images/06-profile-avatar.jpg" alt="更换头像" /><br /><sub>更换头像 · 超 5MB 直接拒收，上传前自动压到 500KB 以内</sub></td>
+    <td width="50%"><img src="docs/images/03-feedback.jpg" alt="帮助与反馈" /><br /><sub>帮助与反馈 · 输入框预填了一份反馈模板，提交后异步通知全体管理员</sub></td>
+  </tr>
+</table>
+
+### 管理端
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/07-admin-users.jpg" alt="用户管理" /><br /><sub>用户管理 · 按用户名 / 状态检索，逐条启用、禁用、删除</sub></td>
+    <td width="50%"><img src="docs/images/08-admin-feedback.jpg" alt="处理反馈" /><br /><sub>处理反馈 · 卡片流而非表格，点「完成」后自动给提交人发回执</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/images/05-admin-users.jpg" alt="后台用户管理" /><br /><sub>后台 · 用户检索、启禁用、逐字段编辑</sub></td>
-    <td width="50%"><img src="docs/images/06-admin-feedback.jpg" alt="后台反馈处理" /><br /><sub>后台 · 反馈处理与批量清理</sub></td>
+    <td width="50%"><img src="docs/images/09-admin-invite.jpg" alt="邀请码" /><br /><sub>邀请码 · 超管一键生成 10 位随机码，凭码注册即成为管理员</sub></td>
+    <td width="50%"></td>
   </tr>
 </table>
 
