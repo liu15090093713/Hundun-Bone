@@ -147,6 +147,10 @@ class ShareServiceImplTest {
     void linkShareStoresTypeAndTrimmedFields() {
         when(userMapper.selectUserById(7L)).thenReturn(user(7, STATUS_USER, LocalDateTime.now().minusDays(1)));
         when(shareMapper.selectRowById(anyLong())).thenReturn(row(1, 7, Share.STATUS_NORMAL));
+        org.mockito.Mockito.doAnswer(inv -> {
+            ((Share) inv.getArgument(0)).setId(1L);
+            return null;
+        }).when(shareMapper).insertShare(any());
 
         service.publish(linkDto("  https://example.com/a  ", "  很好用  "));
 
