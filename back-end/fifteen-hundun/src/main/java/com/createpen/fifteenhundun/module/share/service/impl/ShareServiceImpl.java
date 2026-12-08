@@ -76,6 +76,7 @@ public class ShareServiceImpl implements ShareService {
         }
         Share share = new Share();
         share.setUserId(userId);
+        share.setType(type);
         applyContent(share, dto, type);
         share.setStatus(STATUS_NORMAL);
         share.setLikeCount(0);

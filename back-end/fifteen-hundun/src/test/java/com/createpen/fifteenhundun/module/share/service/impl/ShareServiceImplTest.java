@@ -137,6 +137,24 @@ class ShareServiceImplTest {
         assertNull(captor.getValue().getUrl(), "纯文字分享不应保存链接");
         assertNull(captor.getValue().getTitle());
         assertEquals("一段纯文字", captor.getValue().getContent());
+        // 类型必须落库（share.type 非空约束）：曾因发布时漏设 type 导致所有发布都报 500
+        assertEquals(Share.TYPE_TEXT, captor.getValue().getType());
+        assertEquals(7L, captor.getValue().getUserId());
+        assertEquals(Share.STATUS_NORMAL, captor.getValue().getStatus());
+    }
+
+    @Test
+    void linkShareStoresTypeAndTrimmedFields() {
+        when(userMapper.selectUserById(7L)).thenReturn(user(7, STATUS_USER, LocalDateTime.now().minusDays(1)));
+        when(shareMapper.selectRowById(anyLong())).thenReturn(row(1, 7, Share.STATUS_NORMAL));
+
+        service.publish(linkDto("  https://example.com/a  ", "  很好用  "));
+
+        ArgumentCaptor<Share> captor = ArgumentCaptor.forClass(Share.class);
+        verify(shareMapper).insertShare(captor.capture());
+        assertEquals(Share.TYPE_LINK, captor.getValue().getType());
+        assertEquals("https://example.com/a", captor.getValue().getUrl());
+        assertEquals("很好用", captor.getValue().getContent());
     }
 
     @Test
