@@ -5,6 +5,7 @@ import com.createpen.fifteenhundun.common.exception.MyException.CaptchaException
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
@@ -31,6 +32,8 @@ public class TurnstileVerifier {
     private final ObjectMapper objectMapper;
     private final RestClient restClient;
 
+    // 有两个构造方法，必须显式告诉 Spring 用哪一个，否则启动时报 "No default constructor found"
+    @Autowired
     public TurnstileVerifier(TurnstileProperties properties, ObjectMapper objectMapper) {
         this(properties, objectMapper, RestClient.builder()
                 .requestFactory(timeoutFactory(properties.getTimeoutMillis()))
