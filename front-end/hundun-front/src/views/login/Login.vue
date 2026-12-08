@@ -1,14 +1,11 @@
 <script setup>
 import LoginWay from '@/views/login/component/LoginWay.vue'
 import { ref } from 'vue'
-import EmailCodeForm from '@/views/login/component/EmailCodeForm.vue'
-import EmailPasswordForm from '@/views/login/component/EmailPasswordForm.vue'
 import UsernamePasswordForm from '@/views/login/component/UsernamePasswordForm.vue'
 import PhonePasswordForm from '@/views/login/component/PhonePasswordForm.vue'
 import Register from '@/views/login/component/Register.vue'
 import AdminRegisterWarn from '@/views/help/warn/AdminRegisterWarn.vue'
 import RegisterHelp from '@/views/help/card/RegisterHelp.vue'
-import SendEmailCodeHelp from '@/views/help/card/SendEmailCodeHelp.vue'
 //登录模式选择器相关的东西(子传父)
 const loginType = ref(`username-password`)
 const changeLoginType = (type) => {
@@ -22,10 +19,10 @@ const changeDialogShow = ([index, value])=>{
 
   dialogShow.value[index] = value
 }
-//index: 0:管理员警告 1:管理员提示 2:验证码发送提示
+//index: 0:管理员警告 1:管理员提示
 //value: false禁用 true启用
 
-const dialogShow=ref([false,false,false])
+const dialogShow=ref([false,false])
 
 
 </script>
@@ -37,16 +34,6 @@ const dialogShow=ref([false,false,false])
     </div>
     <div class="loginForm" v-else-if="loginType==='phone-password'">
       <PhonePasswordForm @changeLoginType="changeLoginType"></PhonePasswordForm>
-    </div>
-    <div class="loginForm" v-else-if="loginType==='email-code'">
-      <EmailCodeForm
-        @changeLoginType="changeLoginType"
-        @changeDialogShow="changeDialogShow"></EmailCodeForm>
-    </div>
-    <div class="loginForm" v-else-if="loginType==='email-password'">
-      <EmailPasswordForm
-        @changeLoginType="changeLoginType"
-        @changeDialogShow="changeDialogShow"></EmailPasswordForm>
     </div>
     <div class="loginForm" v-else-if="loginType==='register'">
       <Register
@@ -63,9 +50,6 @@ const dialogShow=ref([false,false,false])
       </div>
       <div class="register-help" v-if="loginType==='register' && dialogShow[1]">
         <RegisterHelp/>
-      </div>
-      <div class="send-email-code-help" v-if="loginType==='email-code' && dialogShow[2]">
-        <SendEmailCodeHelp/>
       </div>
     </div>
 

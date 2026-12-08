@@ -8,7 +8,6 @@ import {
   getUserInfoAPI,
   updateEmailAPI,
   updatePhoneAPI,
-  sendEmailCode,
   updatePasswordAPI
 } from '@/api/user.js'
 import inputpic from '@/assets/img/user/info/inputpic.png'
@@ -39,28 +38,35 @@ const showInputPic = ref(false)
 const picTimeout = ref(null)
 const debugMode = ref(true) // 开启调试模式
 
-// 验证码发送时间记录（用于频率限制）
-const lastSendTime = ref(0)
-
 // 表单数据
 const formRef = ref(null)
 const formData = ref({
   newValue: '',
   password: '',
-  emailCode: ''
+  oldPassword: ''
 })
 
 // 表单验证规则
 const formRules = {
   newValue: [
-    { required: true, message: '请输入新值', trigger: 'blur' }
+    { required: true, message: '请输入新值', trigger: 'blur' },
+    // 修改密码时限制长度，与后端一致
+    { validator: passwordLengthValidator, trigger: 'blur' }
   ],
   password: [
     { required: true, message: '请输入密码', trigger: 'blur' }
   ],
-  emailCode: [
-    { required: true, message: '请输入邮箱验证码', trigger: 'blur' }
+  oldPassword: [
+    { required: true, message: '请输入原密码', trigger: 'blur' }
   ]
+}
+
+function passwordLengthValidator(rule, value, callback) {
+  if (activeIndex.value === 2 && (value.length < 6 || value.length > 20)) {
+    callback(new Error('密码长度在 6 到 20 个字符'))
+  } else {
+    callback()
+  }
 }
 
 // 获取当前激活项的标题
@@ -108,58 +114,7 @@ const handleItemClick = async (index) => {
     formData.value = {
       newValue: '',
       password: '',
-      emailCode: ''
-    }
-
-    if (index === 2) {
-      // 检查是否在1分钟内重复发送
-      const now = Date.now()
-      const timeDiff = now - lastSendTime.value
-
-      if (timeDiff < 60000) { // 60秒 = 60000毫秒
-        // 1分钟内，显示提示
-        const remainingSeconds = Math.ceil((60000 - timeDiff) / 1000)
-        ElNotification({
-          title: '验证码在路上...',
-          message: `请注意查收，${remainingSeconds}秒后才能生成新的验证码`,
-          type: 'warning',
-          position: 'top-right',
-          duration: 3000
-        })
-        return // 直接返回，不调用API
-      }
-
-      try {
-        console.log('TODO: 准备发送邮箱验证码')
-        console.log('当前用户邮箱:', email.value)
-        // 跳过拦截器的默认错误处理，由本组件自行处理
-        await sendEmailCode(email.value, true)
-        // 记录发送时间
-        lastSendTime.value = Date.now()
-        ElNotification({
-          title: '已发送验证码(・ω< )',
-          message: '请耐心等待...',
-          type: 'success',
-          position: 'top-right'
-        })
-      } catch (error) {
-        console.error('TODO: 发送验证码失败', error)
-
-        // 检查是否为404错误
-        if (error.response && error.response.status === 404) {
-          ElNotification({
-            title: '您未开启邮箱功能...',
-            message: '请添加邮箱后再修改密码...',
-            type: 'warning',
-            position: 'top-right',
-            duration: 3000
-          })
-          // 自动点击复位按钮
-          setTimeout(() => {
-            handleReset()
-          }, 3000)
-        }
-      }
+      oldPassword: ''
     }
   } else {
     showInputPic.value = false
@@ -192,15 +147,14 @@ const handleSubmit = async () => {
           await updateNicknameAPI(newValue, password)
           ElMessage.success('昵称修改成功 (∠・ω< )⌒★')
         } else if (type === 2) {
-          await updatePasswordAPI(formData.value.emailCode, newValue)
-          console.log('邮箱验证码:', formData.value.emailCode)
-          console.log('新密码:', newValue)
+          // 修改密码：用原密码确认身份
+          await updatePasswordAPI(formData.value.oldPassword, newValue)
           ElMessage.success('密码修改成功 (∠・ω< )⌒★')
         } else if (type === 3) {
           await updateEmailAPI(newValue, password)
           ElMessage.success('邮箱修改成功 (∠・ω< )⌒★')
         } else if (type === 4) {
-          await updatePhoneAPI(newValue, password, formData.value.emailCode)
+          await updatePhoneAPI(newValue, password)
           ElMessage.success('手机号修改成功 (∠・ω< )⌒★')
         }
 
@@ -233,7 +187,7 @@ const handleReset = () => {
   formData.value = {
     newValue: '',
     password: '',
-    emailCode: ''
+    oldPassword: ''
   }
   if (formRef.value) {
     formRef.value.clearValidate()
@@ -351,12 +305,14 @@ onUnmounted(() => {
             clearable
           />
         </el-form-item>
-        <!-- 密码修改专用表单 -->
+        <!-- 密码修改专用表单：原密码 + 新密码 -->
         <template v-if="activeIndex === 2">
-          <el-form-item prop="emailCode">
+          <el-form-item prop="oldPassword">
             <el-input
-              v-model="formData.emailCode"
-              placeholder="请输入邮箱验证码"
+              v-model="formData.oldPassword"
+              type="password"
+              placeholder="请输入原密码以确认身份"
+              show-password
               clearable
             />
           </el-form-item>
@@ -370,14 +326,6 @@ onUnmounted(() => {
             />
           </el-form-item>
         </template>
-        <!-- 手机号修改时的验证码 -->
-        <el-form-item prop="emailCode" v-if="activeIndex === 4">
-          <el-input
-            v-model="formData.emailCode"
-            placeholder="请输入邮箱验证码"
-            clearable
-          />
-        </el-form-item>
         <div class="form-buttons">
           <el-button type="primary" @click="handleSubmit">确认修改</el-button>
         </div>

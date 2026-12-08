@@ -24,11 +24,6 @@ public class RedisConstant {
     //反馈查询缓存过期时间（5 分钟）
     public static final Long FEEDBACK_CACHE_EXPIRE_TIME = 5L;
 
-    //邮箱验证码(user:email:code:${email})
-    public static final String EMAIL_CODE_PATH = "user:email:code:";
-    //5分钟过期
-    public static final long EMAIL_CODE_EXPIRE_TIME = 5;
-
     //接口限流计数(ratelimit:${接口标识}:${维度}:${值} 维度为 ip/id)
     public static final String RATE_LIMIT_PATH = "ratelimit:";
 }

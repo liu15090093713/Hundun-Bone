@@ -5,7 +5,6 @@ import com.createpen.fifteenhundun.common.context.BaseContext;
 import com.createpen.fifteenhundun.common.exception.MyException.InsufficientPermissionsException;
 import com.createpen.fifteenhundun.module.user.cache.FeedbackRedisService;
 import com.createpen.fifteenhundun.module.user.cache.UserRedisService;
-import com.createpen.fifteenhundun.common.util.email.SendEmailService;
 import com.createpen.fifteenhundun.module.user.mapper.FeedbackMapper;
 import com.createpen.fifteenhundun.module.user.mapper.UserMapper;
 import com.createpen.fifteenhundun.module.user.pojo.DTO.AddFeedbackDTO;
@@ -20,7 +19,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Objects;
-import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 
 import static com.createpen.fifteenhundun.common.constant.redis.RedisConstant.*;
@@ -31,24 +29,26 @@ import static com.createpen.fifteenhundun.common.constant.status.UserStatusConst
 import com.github.pagehelper.PageHelper;
 import lombok.extern.slf4j.Slf4j;
 
+/**
+ * 反馈：提交、处理、批量清理。邮件通知已移除（内部工具不再依赖邮件服务），
+ * 管理员在后台"处理反馈"里查看新反馈。
+ */
 @Slf4j
 @Service
 public class FeedbackServiceImpl implements FeedbackService {
 
-    private final SendEmailService sendEmailService;
     private final UserRedisService userRedisService;
     private final FeedbackRedisService feedbackRedisService;
     private final RedisTemplate<String,Object> redisTemplate;
     private final FeedbackMapper feedbackMapper;
     private final UserMapper userMapper;
 
-    public FeedbackServiceImpl(UserMapper userMapper, FeedbackMapper feedbackMapper, RedisTemplate<String, Object> redisTemplate, UserRedisService userRedisService, FeedbackRedisService feedbackRedisService, SendEmailService sendEmailService) {
+    public FeedbackServiceImpl(UserMapper userMapper, FeedbackMapper feedbackMapper, RedisTemplate<String, Object> redisTemplate, UserRedisService userRedisService, FeedbackRedisService feedbackRedisService) {
         this.userMapper = userMapper;
         this.feedbackMapper = feedbackMapper;
         this.redisTemplate = redisTemplate;
         this.userRedisService = userRedisService;
         this.feedbackRedisService = feedbackRedisService;
-        this.sendEmailService = sendEmailService;
     }
 
     //权限统一收敛到 @RequireRole 切面：直接查库校验，不再走 user:data 缓存（旧方案最长30分钟权限时差）
@@ -82,18 +82,8 @@ public class FeedbackServiceImpl implements FeedbackService {
         }
 
         log.info("成功更新反馈状态，反馈ID：{}，新状态：{}", dto.getId(), dto.getStatus());
-        //这一步是拿到创建反馈的用户ID
-        Feedback feedback = feedbackMapper.selectFeedbackById(dto.getId());
         // 3. 清除缓存，确保下次查询获取最新数据
         redisTemplate.delete(FEEDBACK_CACHE_PATH);
-        // 4. 发送邮件给用户
-        if(finished){
-            log.info("将发送反馈完成通知邮件给用户，反馈ID：{}", dto.getId());
-            logEmailResult(sendEmailService.sendFeedbackFinishedMsgToUser(Long.valueOf(feedback.getUserId())), "反馈完成通知");
-        } else {
-            log.info("将发送反馈驳回通知邮件给用户，反馈ID：{}", dto.getId());
-            logEmailResult(sendEmailService.sendFeedbackBanedMsgToUser(Long.valueOf(feedback.getUserId())), "反馈驳回通知");
-        }
         log.info("已清除反馈缓存，确保数据一致性");
     }
 
@@ -118,9 +108,6 @@ public class FeedbackServiceImpl implements FeedbackService {
         feedbackMapper.insertFeedback(feedback);
         //3 移除feedbacks大缓存
         feedbackRedisService.clearFeedbacksCache();
-        // 4 新开线程通知管理员处理
-        logEmailResult(sendEmailService.sendFeedbackAddedMsgToAdmin(), "反馈新增通知");
-
     }
 
     @Override
@@ -142,19 +129,6 @@ public class FeedbackServiceImpl implements FeedbackService {
 
         //缓存移除
         feedbackRedisService.clearFeedbacksCache();
-    }
-
-    /**
-     * 异步邮件结果可观测：失败时记录错误日志，避免静默丢失
-     */
-    private void logEmailResult(CompletableFuture<Boolean> future, String scene) {
-        future.whenComplete((success, ex) -> {
-            if (ex != null) {
-                log.error("{}发送异常", scene, ex);
-            } else if (!Boolean.TRUE.equals(success)) {
-                log.error("{}发送失败", scene);
-            }
-        });
     }
 
 }

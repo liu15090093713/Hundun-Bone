@@ -8,7 +8,6 @@ import com.createpen.fifteenhundun.module.user.pojo.Entity.User;
 import com.createpen.fifteenhundun.module.user.pojo.VO.RegisterVO;
 import jakarta.validation.Valid;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.multipart.MultipartFile;
 
 public interface UserService {
 
@@ -18,8 +17,6 @@ public interface UserService {
     RegisterVO register(RegisterDTO dto);
 
     void deleteUsers(@Valid DeleteUsersDTO dto) throws  Exception;
-
-    void updateAvatar(MultipartFile file);
 
     User selectUserById(Long currentId);
 

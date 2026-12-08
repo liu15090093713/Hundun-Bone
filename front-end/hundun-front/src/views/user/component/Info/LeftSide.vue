@@ -3,19 +3,14 @@ import { useUserStore } from '@/stores/user.js'
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import defaultAvatar from '@/assets/img/common/user.jpg'
-import { User, Picture, Promotion, Star } from '@element-plus/icons-vue'
-import { OSS_DOMAIN } from '@/utils/config.js'
+import { User, Promotion, Star } from '@element-plus/icons-vue'
+import { resolveAvatar } from '@/utils/shareTime.js'
 
 const userStore = useUserStore()
 const router = useRouter()
 
-// 获取用户头像
-const avatarSrc = computed(() => {
-  const avatarUrl = userStore.userInfo?.avatarUrl
-  if (!avatarUrl) return defaultAvatar
-  // 如果已经是完整 URL，直接返回；否则拼接 OSS 域名
-  return avatarUrl.startsWith('http') ? avatarUrl : `${OSS_DOMAIN}/${avatarUrl}`
-})
+// 获取用户头像（头像上传已移除，统一使用默认头像）
+const avatarSrc = computed(() => resolveAvatar(userStore.userInfo?.avatarUrl) || defaultAvatar)
 
 //定义 emit 事件
 const emit = defineEmits(['change-operation-type'])
@@ -23,19 +18,12 @@ const emit = defineEmits(['change-operation-type'])
 // 当前激活的菜单项索引
 const activeIndex = ref(0)
 
-// 菜单项列表。type=0/1 在右侧面板内切换；带 to 的项直接跳转页面
+// 菜单项列表。type=0 在右侧面板内切换；带 to 的项直接跳转页面
 const menuItems = [
   { name: '账号管理', icon: User, type: 0 },
-  { name: '更改头像', icon: Picture, type: 1 },
   { name: '我的分享', icon: Promotion, to: () => `/user/shares/${userStore.userInfo?.id}` },
   { name: '我的收藏', icon: Star, to: () => '/user/favorites' }
 ]
-
-// 用户信息相关
-const handleChangePic = ()=>{
-  // 触发事件,将 operationType 设置为 1
-  emit('change-operation-type', 1)
-}
 
 // 处理菜单项点击
 const handleMenuClick = (index) => {
@@ -52,11 +40,8 @@ const handleMenuClick = (index) => {
 <template>
   <div class="left">
     <div class="user-msg">
-      <div class="img-box" @click="handleChangePic">
+      <div class="img-box">
         <img :src="avatarSrc" alt="" />
-        <div class="overlay">
-          <span>更改头像</span>
-        </div>
       </div>
       <div class="username">
         {{ userStore.userInfo?.username || '' }}

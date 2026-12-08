@@ -33,34 +33,6 @@ export const getRegisterCaptchaConfig = async ()=>{
   return await request.get('/user/register/captcha-config')
 }
 
-export const sendEmailCode = async (email, skipDefaultErrorHandling = false) =>{
-  return await request.post('/user/login/email-code/send',{
-    email:email
-  }, {
-    skipDefaultErrorHandling
-  })
-}
-
-export const loginByEmailAndCode = async (email,code)=>{
-  return await request.post('/user/login/email-code',{
-    email,
-    code
-  })
-}
-
-export const loginByEmailAndPassword = async (email,password)=>{
-  return await request.post('/user/login/email-password',{
-    email,
-    password
-  })
-}
-
-export const updateAvatarAPI = async (formData) => {
-  return await request.put('/user/avatar', formData, {
-    headers: { 'Content-Type': 'multipart/form-data' }
-  })
-}
-
 export const getUserInfoAPI = async () => {
   return await request.get('/user/info')
 }
@@ -88,9 +60,10 @@ export const updatePhoneAPI = async (huh,password) => {
   })
 }
 
-export const updatePasswordAPI = async (code,password) => {
+// 修改密码：用原密码确认身份
+export const updatePasswordAPI = async (oldPassword, password) => {
   return await request.put('/user/password', {
-    code,
+    oldPassword,
     password
   })
 }

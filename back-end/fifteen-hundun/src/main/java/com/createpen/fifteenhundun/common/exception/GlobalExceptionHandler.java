@@ -78,13 +78,6 @@ public class GlobalExceptionHandler {
         return Result.fail(500, e.getMessage());
     }
 
-    //OSS异常
-    @ExceptionHandler
-    public Result<Void> handleOSSException(OSSException e) {
-        log.error("OSS异常: {}", e.getMessage(), e);
-        return Result.fail(500, e.getMessage());
-    }
-
     //权限不足异常处理
     @ExceptionHandler
     public Result<Void> handleInsufficientPermissionsException(InsufficientPermissionsException e) {

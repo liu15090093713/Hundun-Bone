@@ -2,8 +2,6 @@ package com.createpen.fifteenhundun.module.user.service.serviceimpl;
 
 import com.createpen.fifteenhundun.common.context.BaseContext;
 import com.createpen.fifteenhundun.common.exception.MyException.*;
-import com.createpen.fifteenhundun.common.util.AliOSSUtil;
-import com.createpen.fifteenhundun.common.util.FileUploadValidator;
 import com.createpen.fifteenhundun.common.util.PasswordUtil;
 import com.createpen.fifteenhundun.module.user.cache.UserRedisService;
 import com.createpen.fifteenhundun.module.user.mapper.UserMapper;
@@ -17,16 +15,12 @@ import com.createpen.fifteenhundun.module.user.service.UserService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.multipart.MultipartFile;
 
 import java.util.ArrayList;
 import java.util.List;
 
-import static com.createpen.fifteenhundun.common.constant.redis.RedisConstant.EMAIL_CODE_PATH;
-import static com.createpen.fifteenhundun.common.constant.oss.UserOssConstant.USER_AVATAR_FOLDER;
 import static com.createpen.fifteenhundun.common.constant.status.UserStatusConstant.*;
 
 @Slf4j
@@ -38,12 +32,6 @@ public class UserServiceImpl implements UserService {
     private UserMapper um;
     @Autowired
     private UserRedisService userRedisService;
-    @Autowired
-    private AliOSSUtil aliOssUtil;
-    @Autowired
-    private StringRedisTemplate stringRedisTemplate;
-    @Autowired
-    private FileUploadValidator fileUploadValidator;
 
     @Transactional(rollbackFor = Exception.class)
     public RegisterVO register(RegisterDTO dto) {
@@ -114,50 +102,6 @@ public class UserServiceImpl implements UserService {
         } else {
             throw new IllegalAccessException("用户已被禁用!");
         }
-    }
-
-    @Override
-    public void updateAvatar(MultipartFile file) {
-        //头像只允许图片，并限制大小与内容类型
-        fileUploadValidator.validate(file, true);
-        //构建文件路径
-        Long currentId = BaseContext.getCurrentId();
-        String currentUsername = BaseContext.getCurrentUsername();
-        String fileName = aliOssUtil.makeUUIDFileName(file);
-        String objectName = currentUsername + USER_AVATAR_FOLDER  + fileName;
-        //拿到用户对象
-        User u;
-        User userInRedis = userRedisService.getUserInRedis(currentId);
-        if(userInRedis!=null){
-            u = userInRedis;
-        }else{
-            u = um.selectUserById(currentId);
-            userRedisService.saveUserInRedis(u);
-        }
-        if(u==null){
-            throw new UserNotFoundException("用户不存在");
-        }
-        //检查用户是否已有头像 如果有 删除
-        if(u.getAvatarUrl() != null){
-            aliOssUtil.delete(u.getAvatarUrl());
-        }
-        //在oss中添加
-        try {
-            aliOssUtil.upload(file, objectName);
-        } catch (Exception e) {
-            throw new OSSException("上传头像失败了...是oss的问题...");
-        }
-        //在数据库中改写头像字段
-
-        try {
-            um.updateUserAvatarPathById(currentId, objectName);
-        }catch (Exception e){
-            aliOssUtil.delete(objectName);
-            throw new SqlOperationException("更新输入库失败...");
-        }
-        //删除用户缓存
-        userRedisService.clearUserdata(BaseContext.getCurrentId());
-
     }
 
     //辅助性方法 注册时候验证username  email phone 的唯一性
@@ -291,40 +235,21 @@ public class UserServiceImpl implements UserService {
 
     @Override
     public void updatePassword(UpdatePasswordDTO dto) {
-        //1 在redis中读验证码
-        User user = userRedisService.getUserInRedis(BaseContext.getCurrentId());
-        if(user == null){
-            user = getValidUserByIdInMysql(BaseContext.getCurrentId());
+        //1 读取当前用户（必须直接查库：缓存里的可能是改密前的旧密码哈希）
+        Long currentId = BaseContext.getCurrentId();
+        User user = getValidUserByIdInMysql(currentId);
+        //2 校验原密码（改密码不再依赖邮箱验证码）
+        if (!PasswordUtil.check(dto.getOldPassword(), user.getPasswordHash())) {
+            throw new PasswordException("原密码不正确");
         }
-        String key = EMAIL_CODE_PATH + user.getEmail();
-        String codeInRedis = stringRedisTemplate.opsForValue().get(key);
-        //2 验证（恒定时间比较，防时序侧信道穷举验证码）
-        if (codeInRedis == null){
-            throw new UserNotFoundException("验证码已过期");
+        //3 新密码不能与原密码相同
+        if (PasswordUtil.check(dto.getPassword(), user.getPasswordHash())) {
+            throw new PasswordException("新密码不能与原密码相同");
         }
-        if(!constantTimeEquals(dto.getCode(), codeInRedis)){
-            throw new PasswordException("验证码错误");
-        }
-        //3 修改
-        um.updatePasswordById(PasswordUtil.addMi(dto.getPassword()),BaseContext.getCurrentId());
-        //4 验证码一次性使用，修改成功后立即删除，防止 TTL 内被重复利用
-        stringRedisTemplate.delete(key);
-        //5 删除缓存
-        userRedisService.clearUserdata(BaseContext.getCurrentId());
-
-    }
-
-
-    /**
-     * 恒定时间字符串比较，避免逐字符短路比较造成的时序泄露
-     */
-    private boolean constantTimeEquals(String a, String b) {
-        if (a == null || b == null) {
-            return false;
-        }
-        return java.security.MessageDigest.isEqual(
-                a.getBytes(java.nio.charset.StandardCharsets.UTF_8),
-                b.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        //4 修改
+        um.updatePasswordById(PasswordUtil.addMi(dto.getPassword()), currentId);
+        //5 删除缓存，旧密码立即失效
+        userRedisService.clearUserdata(currentId);
     }
 
     /**

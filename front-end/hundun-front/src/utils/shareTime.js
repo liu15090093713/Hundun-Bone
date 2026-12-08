@@ -15,10 +15,8 @@ export const formatShareTime = (input) => {
   return `${time.getFullYear()}-${pad(time.getMonth() + 1)}-${pad(time.getDate())}`
 }
 
-// 头像：完整地址直接用；否则按仓库现有约定拼接 OSS 域名
-import { OSS_DOMAIN } from '@/utils/config.js'
-
+// 头像：头像上传已移除，只有完整的 http(s) 地址才会被使用，否则返回 null（由调用方显示默认头像）
 export const resolveAvatar = (avatarUrl) => {
   if (!avatarUrl) return null
-  return /^https?:\/\//i.test(avatarUrl) ? avatarUrl : `${OSS_DOMAIN}/${avatarUrl}`
+  return /^https?:\/\//i.test(avatarUrl) ? avatarUrl : null
 }

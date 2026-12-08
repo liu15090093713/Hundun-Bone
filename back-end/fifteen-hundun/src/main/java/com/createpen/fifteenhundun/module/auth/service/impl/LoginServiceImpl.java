@@ -2,13 +2,10 @@ package com.createpen.fifteenhundun.module.auth.service.impl;
 
 import com.createpen.fifteenhundun.common.context.BaseContext;
 import com.createpen.fifteenhundun.common.exception.MyException.*;
-import com.createpen.fifteenhundun.common.util.email.EmailCodeUtil;
 import com.createpen.fifteenhundun.common.util.JwtUtil;
 import com.createpen.fifteenhundun.common.util.PasswordUtil;
 import com.createpen.fifteenhundun.module.user.cache.UserRedisService;
 import com.createpen.fifteenhundun.module.user.mapper.UserMapper;
-import com.createpen.fifteenhundun.module.auth.pojo.dto.LoginEmailCodeDTO;
-import com.createpen.fifteenhundun.module.auth.pojo.dto.LoginEmailPassWordDTO;
 import com.createpen.fifteenhundun.module.auth.pojo.dto.LoginPhonePasswordDTO;
 import com.createpen.fifteenhundun.module.auth.pojo.dto.LoginUsernamePasswordRequestDTO;
 import com.createpen.fifteenhundun.module.user.pojo.Entity.User;
@@ -16,13 +13,13 @@ import com.createpen.fifteenhundun.module.user.pojo.VO.LoginRequestVO;
 import com.createpen.fifteenhundun.module.auth.service.LoginService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.RedisTemplate;
-import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
 import java.util.concurrent.TimeUnit;
 
-import static com.createpen.fifteenhundun.common.constant.redis.RedisConstant.*;
+import static com.createpen.fifteenhundun.common.constant.redis.RedisConstant.TOKEN_EXPIRE_TIME;
+import static com.createpen.fifteenhundun.common.constant.redis.RedisConstant.TOKEN_PATH;
 import static com.createpen.fifteenhundun.common.constant.status.UserStatusConstant.STATUS_USER_BAN;
 
 @Slf4j
@@ -31,18 +28,15 @@ public class LoginServiceImpl implements LoginService {
 
     private final UserRedisService userRedisService;
     private final RedisTemplate<String, Object> redisTemplate;
-    private final StringRedisTemplate stringRedisTemplate;
     private final UserMapper userMapper;
     private final JwtUtil jwtUtil;
-    private final EmailCodeUtil emailCodeUtil;
 
-    public LoginServiceImpl(UserMapper userMapper, RedisTemplate<String, Object> redisTemplate, StringRedisTemplate stringRedisTemplate, UserRedisService userRedisService, JwtUtil jwtUtil, EmailCodeUtil emailCodeUtil) {
+    public LoginServiceImpl(UserMapper userMapper, RedisTemplate<String, Object> redisTemplate,
+                            UserRedisService userRedisService, JwtUtil jwtUtil) {
         this.userMapper = userMapper;
         this.redisTemplate = redisTemplate;
-        this.stringRedisTemplate = stringRedisTemplate;
         this.userRedisService = userRedisService;
         this.jwtUtil = jwtUtil;
-        this.emailCodeUtil = emailCodeUtil;
     }
 
     @Override
@@ -94,80 +88,6 @@ public class LoginServiceImpl implements LoginService {
     }
 
     @Override
-    public LoginRequestVO loginEmailCode(LoginEmailCodeDTO dto) {
-        //1查询是否存在
-        User u = userMapper.selectUserByEmail(dto.getEmail());
-        if(u==null){
-            throw new UserNotFoundException("没找到这个邮箱...");
-        }
-        banCheck(u);
-        //2校验验证码（恒定时间比较，防时序侧信道穷举验证码）
-        String trueCode = stringRedisTemplate.opsForValue().get(EMAIL_CODE_PATH+dto.getEmail());
-        if(trueCode == null){
-            throw new RuntimeException("验证码似乎过期了...");
-        }
-        if (!java.security.MessageDigest.isEqual(
-                dto.getCode().getBytes(java.nio.charset.StandardCharsets.UTF_8),
-                trueCode.getBytes(java.nio.charset.StandardCharsets.UTF_8))) {
-            throw new PasswordException("验证码不对的...");
-        }
-        //3通过 生成token 删除redis存的验证码 封装vo返回
-        String token = jwtUtil.makeToken(Math.toIntExact(u.getId()),u.getUsername());
-        saveTokenInRedis(token,u.getId());
-//        删除redis里面的验证码
-        stringRedisTemplate.delete(EMAIL_CODE_PATH+dto.getEmail());
-        LoginRequestVO vo = new LoginRequestVO();
-        vo.setToken(token);
-        vo.setUser(u);
-        //4 存进缓存
-        userRedisService.saveUserInRedis(u);
-        return vo;
-    }
-
-    @Override
-    public void sendEmailCode(String email) {
-        //1校验邮箱是否存在
-        User u = userMapper.selectUserByEmail(email);
-        if(u==null){
-            throw new UserNotFoundException("邮箱不存在...");
-        }
-        //2生成验证码并把他塞进redis
-        String code = emailCodeUtil.generateCode();
-        //3发送验证码
-        boolean result =  emailCodeUtil.sendEmailCode(email,code);
-        if(!result){
-            throw new SendCodeException("验证码发送失败了QAQ(疑似并不是程序的问题...)");
-        }
-        //4执行无误 塞进redis
-        stringRedisTemplate.opsForValue().set(EMAIL_CODE_PATH+email,code,EMAIL_CODE_EXPIRE_TIME,TimeUnit.MINUTES);
-
-    }
-
-    @Override
-    public LoginRequestVO loginEmailPassword(LoginEmailPassWordDTO dto) {
-        //1校验邮箱是否存在
-        User u = userMapper.selectUserByEmail(dto.getEmail());
-        if(u==null){
-            throw new UserNotFoundException("邮箱不存在...");
-        }
-        banCheck(u);
-        //2校验密码
-        if(!PasswordUtil.check(dto.getPassword(),u.getPasswordHash())){
-            throw new PasswordException("密码输错了...");
-        }
-        //3通过 封装vo返回
-        String token = jwtUtil.makeToken(Math.toIntExact(u.getId()),u.getUsername());
-        saveTokenInRedis(token,u.getId());
-        LoginRequestVO vo = new LoginRequestVO();
-        vo.setToken(token);
-        vo.setUser(u);
-        //4 存进缓存
-        userRedisService.saveUserInRedis(u);
-        //5 返回
-        return vo;
-    }
-
-    @Override
     public void logout() {
         Long currentId = BaseContext.getCurrentId();
         userRedisService.clearUserToken(currentId);
@@ -191,7 +111,7 @@ public class LoginServiceImpl implements LoginService {
         {
             throw new UserNotFoundException("用户不存在");
         }
-        log.debug("已经查询到当前使用而存在的用户信息:{}",u);
+        log.debug("已经查询到当前存在用户信息:{}",u);
         return u;
     }
 
@@ -202,11 +122,10 @@ public class LoginServiceImpl implements LoginService {
         log.info("用户状态为:{}",status);
 
         if(status <= STATUS_USER_BAN)
-            throw new LoginException("你的账户被ban了(#`Д´)ﾉ!(tell me why)");
+            throw new LoginException("你的账户被禁用了，请联系管理员");
 
         log.info("校验通过");
     }
 
 
 }
-

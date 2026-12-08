@@ -15,8 +15,6 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.multipart.MultipartFile;
-
 
 @RestController
 @RequestMapping("/user")
@@ -63,14 +61,6 @@ public class UserController {
         log.info("用户删除");
 //        log.info("即将进行用户删除 捕获到信息:{}",dto);
         userService.deleteUsers(dto);
-        return Result.success();
-    }
-
-    //上传用户头像的接口
-    @PutMapping("/avatar")
-    public Result<Void> updateAvatar(@RequestParam("file") MultipartFile file) {
-        log.info("上传用户头像");
-        userService.updateAvatar(file);
         return Result.success();
     }
 

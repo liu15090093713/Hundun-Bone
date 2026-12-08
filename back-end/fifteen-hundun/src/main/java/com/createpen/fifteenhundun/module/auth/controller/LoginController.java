@@ -2,11 +2,8 @@ package com.createpen.fifteenhundun.module.auth.controller;
 
 import com.createpen.fifteenhundun.common.anno.RateLimit;
 import com.createpen.fifteenhundun.common.response.Result;
-import com.createpen.fifteenhundun.module.auth.pojo.dto.LoginEmailCodeDTO;
-import com.createpen.fifteenhundun.module.auth.pojo.dto.LoginEmailPassWordDTO;
 import com.createpen.fifteenhundun.module.auth.pojo.dto.LoginPhonePasswordDTO;
 import com.createpen.fifteenhundun.module.auth.pojo.dto.LoginUsernamePasswordRequestDTO;
-import com.createpen.fifteenhundun.module.auth.pojo.dto.SendEmailCodeDTO;
 import com.createpen.fifteenhundun.module.user.pojo.VO.LoginRequestVO;
 import com.createpen.fifteenhundun.module.auth.service.LoginService;
 import jakarta.validation.Valid;
@@ -39,34 +36,6 @@ public class LoginController {
     {
         LoginRequestVO  vo= loginService.loginPhonePassword(dto);
         log.info("手机密码登录成功");
-        return Result.success(vo);
-    }
-
-    @RateLimit(count = 10, time = 60, key = "login:email-code", resetOnSuccess = true)
-    @PostMapping("/email-code")
-    public Result<LoginRequestVO> loginEmailCode(@Valid @RequestBody LoginEmailCodeDTO dto)
-    {
-        LoginRequestVO  vo= loginService.loginEmailCode(dto);
-        log.info("邮箱验证码登录成功");
-        return Result.success(vo);
-    }
-    //和上一个方法配套的验证码发送方法
-    @RateLimit(count = 3, time = 60, key = "login:email-code-send")
-    @PostMapping("/email-code/send")
-    public Result<Void> sendEmailCode(@Valid @RequestBody SendEmailCodeDTO dto)
-    {
-        log.info("开始发送邮箱验证码，邮箱：{}", dto.getEmail());
-        loginService.sendEmailCode(dto.getEmail());
-        return Result.success();
-    }
-
-    //邮箱+验证码登录
-    @RateLimit(count = 10, time = 60, key = "login:email-password", resetOnSuccess = true)
-    @PostMapping("/email-password")
-    public Result<LoginRequestVO> loginEmailPassword(@Valid @RequestBody LoginEmailPassWordDTO dto)
-    {
-        LoginRequestVO  vo= loginService.loginEmailPassword(dto);
-        log.info("邮箱密码登录成功");
         return Result.success(vo);
     }
 

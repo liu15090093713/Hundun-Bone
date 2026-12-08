@@ -25,17 +25,9 @@ app:
   jwt:
     secret: ${JWT_SECRET:}
     expiration-millis: ${JWT_EXPIRATION_MILLIS:86400000}
-  mail:
-    from: ${MAIL_FROM:luofengwuqi@qq.com}
-    # 授权码只从环境变量 MAIL_AUTH_CODE 读取（本地开发可写在 application-secret.yml）
-    auth-code: ${MAIL_AUTH_CODE:}
-    smtp-host: ${MAIL_SMTP_HOST:smtp.qq.com}
   cors:
     # 允许携带凭证的跨域来源，多个用英文逗号分隔
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5577,http://127.0.0.1:5577}
-  upload:
-    # 单个文件最大字节数（默认 10MB）
-    max-size-bytes: ${UPLOAD_MAX_SIZE_BYTES:10485760}
   security:
     # 只有部署在可信反向代理后面时才设为 true，否则 X-Forwarded-For 可被伪造
     trust-proxy-headers: ${TRUST_PROXY_HEADERS:false}
@@ -54,15 +46,6 @@ app:
     secret-key: ${TURNSTILE_SECRET_KEY:}
     verify-url: ${TURNSTILE_VERIFY_URL:https://challenges.cloudflare.com/turnstile/v0/siteverify}
     timeout-millis: ${TURNSTILE_TIMEOUT_MILLIS:5000}
-
-# 阿里云OSS配置
-# AccessKey 优先从环境变量读取，本地开发放在 application-secret.yml 中
-aliyun:
-  endpoint: ${fifteen-hundun.alioss.endpoint}
-  access-key-id: ${ALIYUN_ACCESS_KEY_ID:${fifteen-hundun.alioss.access-key-id:}}
-  access-key-secret: ${ALIYUN_ACCESS_KEY_SECRET:${fifteen-hundun.alioss.access-key-secret:}}
-  bucket-name: ${fifteen-hundun.alioss.bucket-name}
-  domain: ${fifteen-hundun.alioss.domain}
 
 
 #mybatis配置

@@ -1,4 +1,4 @@
-# 敏感配置（阿里云 AK/SK 等）从本地文件加载，该文件已被 .gitignore 忽略
+# 敏感配置从本地文件加载（如需覆盖），该文件已被 .gitignore 忽略
 spring:
   config:
     import: optional:classpath:application-secret.yml
@@ -10,10 +10,6 @@ fifteen-hundun:
     url: jdbc:mysql://localhost:3306/fifteen_hundun?useUnicode=true&characterEncoding=utf-8&useSSL=false
     username: root
     password: ${DB_PASSWORD:123456}
-  alioss:
-    endpoint: oss-cn-beijing.aliyuncs.com
-    bucket-name: fifteen-hundun
-    domain: http://fifteen-hundun.oss-cn-beijing.aliyuncs.com
   #redis配置
   redis:
     host: ${REDIS_HOST:localhost}

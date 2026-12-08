@@ -1,11 +1,12 @@
 <script setup>
 import { ref, watch } from 'vue'
-import { Iphone, User, Van , Lock} from '@element-plus/icons-vue'
+import { Iphone, User } from '@element-plus/icons-vue'
 
 //这个是登录方式选择器的配置
 const value = ref('username-password')
 const direction = ref('vertical')
 const size = ref('large')
+// 邮箱验证码 / 邮箱密码登录已移除：内部工具不再依赖邮件服务
 const options = [
   {
     label: '登录方式',
@@ -22,16 +23,6 @@ const options = [
     label:'手机号+密码',
     value: 'phone-password',
     icon: Iphone
-  },
-  {
-    label: '邮箱+验证码',
-    value: 'email-code',
-    icon: Van,
-  },
-  {
-    label: '邮箱+密码',
-    value: 'email-password',
-    icon: Lock,
   }
 ]
 //这个是给父组件用的

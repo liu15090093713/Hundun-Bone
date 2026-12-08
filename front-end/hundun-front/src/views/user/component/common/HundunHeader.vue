@@ -5,18 +5,11 @@ import { computed } from 'vue'
 import defaultAvatar from '@/assets/img/common/user.jpg'
 import { User, SwitchButton } from '@element-plus/icons-vue'
 import { logout } from '@/utils/login/logout.js'
+import { resolveAvatar } from '@/utils/shareTime.js'
 
 const userStore = useUserStore()
 
-// OSS 域名配置
-const OSS_DOMAIN = 'https://fifteen-hundun.oss-cn-beijing.aliyuncs.com'
-
-const avatarSrc = computed(() => {
-  const avatarUrl = userStore.userInfo?.avatarUrl
-  if (!avatarUrl) return defaultAvatar
-  // 如果已经是完整 URL，直接返回；否则拼接 OSS 域名
-  return avatarUrl.startsWith('http') ? avatarUrl : `${OSS_DOMAIN}/${avatarUrl}`
-})
+const avatarSrc = computed(() => resolveAvatar(userStore.userInfo?.avatarUrl) || defaultAvatar)
 
 const handleCommand =  async (command) => {
   if (command === 'info') {

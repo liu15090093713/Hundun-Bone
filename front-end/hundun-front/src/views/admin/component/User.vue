@@ -261,7 +261,7 @@ import { updateUserAPI } from '@/api/admin.js'
 import { getUserInfoAPI,changeStatus, deleteSingleUser } from '@/api/admin.js'
 import request from '@/utils/request.js'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { CONFIG } from '@/utils/config.js'
+import { resolveAvatar } from '@/utils/shareTime.js'
 import { ArrowLeft, User } from '@element-plus/icons-vue'
 import defaultAvatar from '@/assets/img/common/user.jpg'
 import { useUserStore } from '@/stores/user.js'
@@ -283,10 +283,7 @@ const nicknameInputRef = ref(null)
 
 // 获取用户头像
 const avatarSrc = computed(() => {
-  if (currentUser.value.avatarUrl) {
-    return CONFIG.OSS_DOMAIN + '/' + currentUser.value.avatarUrl
-  }
-  return defaultAvatar
+  return resolveAvatar(currentUser.value.avatarUrl) || defaultAvatar
 })
 
 // 加载状态
