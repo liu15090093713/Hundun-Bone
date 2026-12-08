@@ -2,6 +2,5 @@
 .idea
 *.iml
 *.class
-*Test.java
-**/test/
+# 说明：原仓库忽略 *Test.java 与 **/test/；本 fork 纳入单元测试，这两条规则已移除
 **/nginx/

@@ -1,0 +1,306 @@
+package com.createpen.fifteenhundun.module.share.service.impl;
+
+import com.createpen.fifteenhundun.common.context.BaseContext;
+import com.createpen.fifteenhundun.common.exception.MyException.InsufficientPermissionsException;
+import com.createpen.fifteenhundun.common.exception.MyException.ShareException;
+import com.createpen.fifteenhundun.module.share.mapper.ShareMapper;
+import com.createpen.fifteenhundun.module.share.mapper.ShareReactionMapper;
+import com.createpen.fifteenhundun.module.share.pojo.DTO.SharePublishDTO;
+import com.createpen.fifteenhundun.module.share.pojo.Entity.Share;
+import com.createpen.fifteenhundun.module.share.pojo.VO.ShareReactionVO;
+import com.createpen.fifteenhundun.module.share.pojo.VO.ShareRow;
+import com.createpen.fifteenhundun.module.share.service.ShareService;
+import com.createpen.fifteenhundun.module.user.mapper.UserMapper;
+import com.createpen.fifteenhundun.module.user.pojo.Entity.User;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+import static com.createpen.fifteenhundun.common.constant.status.UserStatusConstant.STATUS_ADMIN;
+import static com.createpen.fifteenhundun.common.constant.status.UserStatusConstant.STATUS_USER;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+/**
+ * 分享业务规则：冷静期、内容校验、作者/管理员权限、点赞幂等
+ */
+class ShareServiceImplTest {
+
+    private final ShareMapper shareMapper = mock(ShareMapper.class);
+    private final ShareReactionMapper reactionMapper = mock(ShareReactionMapper.class);
+    private final UserMapper userMapper = mock(UserMapper.class);
+    private final ShareService service = new ShareServiceImpl(shareMapper, reactionMapper, userMapper);
+
+    @BeforeEach
+    void login() {
+        BaseContext.setCurrentId(7L);
+        BaseContext.setCurrentUsername("alice");
+    }
+
+    @AfterEach
+    void logout() {
+        BaseContext.clearAll();
+    }
+
+    private static User user(long id, int status, LocalDateTime createdAt) {
+        User u = new User();
+        u.setId(id);
+        u.setUsername("u" + id);
+        u.setStatus(status);
+        u.setCreatedAt(createdAt);
+        return u;
+    }
+
+    private static ShareRow row(long id, long userId, int status) {
+        ShareRow r = new ShareRow();
+        r.setId(id);
+        r.setUserId(userId);
+        r.setType(Share.TYPE_LINK);
+        r.setStatus(status);
+        r.setLikeCount(0);
+        r.setCreatedAt(LocalDateTime.now());
+        r.setAuthorId(userId);
+        r.setAuthorUsername("u" + userId);
+        return r;
+    }
+
+    private static SharePublishDTO linkDto(String url, String comment) {
+        return new SharePublishDTO(Share.TYPE_LINK, url, null, null, comment);
+    }
+
+    // ---------- 冷静期 ----------
+
+    @Test
+    void accountYoungerThanTenMinutesCannotPublish() {
+        when(userMapper.selectUserById(7L)).thenReturn(user(7, STATUS_USER, LocalDateTime.now().minusMinutes(3)));
+
+        assertThrows(ShareException.class, () -> service.publish(linkDto("https://example.com", "很好用")));
+        verify(shareMapper, never()).insertShare(any());
+    }
+
+    @Test
+    void accountOlderThanTenMinutesCanPublish() {
+        when(userMapper.selectUserById(7L)).thenReturn(user(7, STATUS_USER, LocalDateTime.now().minusHours(1)));
+        org.mockito.Mockito.doAnswer(inv -> {
+            ((Share) inv.getArgument(0)).setId(100L);
+            return null;
+        }).when(shareMapper).insertShare(any());
+        when(shareMapper.selectRowById(100L)).thenReturn(row(100, 7, Share.STATUS_NORMAL));
+
+        assertEquals(100L, service.publish(linkDto("https://example.com", "很好用")).getId());
+    }
+
+    // ---------- 内容校验 ----------
+
+    @Test
+    void linkShareNeedsUrlAndComment() {
+        when(userMapper.selectUserById(7L)).thenReturn(user(7, STATUS_USER, LocalDateTime.now().minusDays(1)));
+
+        assertThrows(ShareException.class, () -> service.publish(linkDto(null, "很好用")));
+        assertThrows(ShareException.class, () -> service.publish(linkDto("https://example.com", "   ")));
+        assertThrows(ShareException.class, () -> service.publish(linkDto("ftp://example.com", "很好用")));
+        assertThrows(ShareException.class, () -> service.publish(linkDto("https://example.com", "字".repeat(501))));
+        verify(shareMapper, never()).insertShare(any());
+    }
+
+    @Test
+    void textShareIgnoresLinkFieldsAndNeedsContent() {
+        when(userMapper.selectUserById(7L)).thenReturn(user(7, STATUS_USER, LocalDateTime.now().minusDays(1)));
+        when(shareMapper.selectRowById(anyLong())).thenReturn(row(1, 7, Share.STATUS_NORMAL));
+        org.mockito.Mockito.doAnswer(inv -> {
+            ((Share) inv.getArgument(0)).setId(1L);
+            return null;
+        }).when(shareMapper).insertShare(any());
+
+        assertThrows(ShareException.class,
+                () -> service.publish(new SharePublishDTO(Share.TYPE_TEXT, "https://example.com", "t", "s", "  ")));
+
+        service.publish(new SharePublishDTO(Share.TYPE_TEXT, "https://example.com", "t", "s", "一段纯文字"));
+        ArgumentCaptor<Share> captor = ArgumentCaptor.forClass(Share.class);
+        verify(shareMapper).insertShare(captor.capture());
+        assertNull(captor.getValue().getUrl(), "纯文字分享不应保存链接");
+        assertNull(captor.getValue().getTitle());
+        assertEquals("一段纯文字", captor.getValue().getContent());
+    }
+
+    @Test
+    void textShareIsLimitedToTwoThousandCharacters() {
+        when(userMapper.selectUserById(7L)).thenReturn(user(7, STATUS_USER, LocalDateTime.now().minusDays(1)));
+
+        assertThrows(ShareException.class,
+                () -> service.publish(new SharePublishDTO(Share.TYPE_TEXT, null, null, null, "字".repeat(2001))));
+    }
+
+    // ---------- 修改 / 删除权限 ----------
+
+    @Test
+    void onlyAuthorCanUpdate() {
+        when(userMapper.selectUserById(7L)).thenReturn(user(7, STATUS_USER, LocalDateTime.now().minusDays(1)));
+        when(shareMapper.selectRowById(5L)).thenReturn(row(5, 8, Share.STATUS_NORMAL));
+
+        assertThrows(ShareException.class, () -> service.update(5L, linkDto("https://example.com", "改")));
+        verify(shareMapper, never()).updateShareContent(any());
+    }
+
+    @Test
+    void authorCannotChangeTypeWhenUpdating() {
+        when(userMapper.selectUserById(7L)).thenReturn(user(7, STATUS_USER, LocalDateTime.now().minusDays(1)));
+        when(shareMapper.selectRowById(5L)).thenReturn(row(5, 7, Share.STATUS_NORMAL));
+
+        assertThrows(ShareException.class,
+                () -> service.update(5L, new SharePublishDTO(Share.TYPE_TEXT, null, null, null, "x")));
+    }
+
+    @Test
+    void deletedShareCannotBeUpdatedOrDeletedAgain() {
+        when(userMapper.selectUserById(7L)).thenReturn(user(7, STATUS_USER, LocalDateTime.now().minusDays(1)));
+        when(shareMapper.selectRowById(5L)).thenReturn(row(5, 7, Share.STATUS_DELETED));
+
+        assertThrows(ShareException.class, () -> service.update(5L, linkDto("https://example.com", "改")));
+        assertThrows(ShareException.class, () -> service.delete(5L));
+        verify(shareMapper, never()).softDelete(anyLong(), anyLong(), any());
+    }
+
+    @Test
+    void authorCanDeleteOwnShare() {
+        when(userMapper.selectUserById(7L)).thenReturn(user(7, STATUS_USER, LocalDateTime.now().minusDays(1)));
+        when(shareMapper.selectRowById(5L)).thenReturn(row(5, 7, Share.STATUS_NORMAL));
+
+        service.delete(5L);
+
+        verify(shareMapper).softDelete(eq(5L), eq(7L), any());
+    }
+
+    @Test
+    void ordinaryUserCannotDeleteOthersShareButAdminCan() {
+        when(shareMapper.selectRowById(5L)).thenReturn(row(5, 8, Share.STATUS_NORMAL));
+
+        when(userMapper.selectUserById(7L)).thenReturn(user(7, STATUS_USER, LocalDateTime.now().minusDays(1)));
+        assertThrows(InsufficientPermissionsException.class, () -> service.delete(5L));
+
+        when(userMapper.selectUserById(7L)).thenReturn(user(7, STATUS_ADMIN, LocalDateTime.now().minusDays(1)));
+        service.delete(5L);
+        verify(shareMapper).softDelete(eq(5L), eq(7L), any());
+    }
+
+    @Test
+    void restoreIsAdminOnly() {
+        when(shareMapper.selectRowById(5L)).thenReturn(row(5, 8, Share.STATUS_DELETED));
+
+        when(userMapper.selectUserById(7L)).thenReturn(user(7, STATUS_USER, LocalDateTime.now().minusDays(1)));
+        assertThrows(InsufficientPermissionsException.class, () -> service.restore(5L));
+
+        when(userMapper.selectUserById(7L)).thenReturn(user(7, STATUS_ADMIN, LocalDateTime.now().minusDays(1)));
+        service.restore(5L);
+        verify(shareMapper).restore(5L);
+    }
+
+    // ---------- 点赞 / 收藏 ----------
+
+    @Test
+    void repeatedLikeDoesNotInflateCount() {
+        when(userMapper.selectUserById(7L)).thenReturn(user(7, STATUS_USER, LocalDateTime.now().minusDays(1)));
+        when(shareMapper.selectRowById(5L)).thenReturn(row(5, 8, Share.STATUS_NORMAL));
+        // 第二次点赞：INSERT IGNORE 返回 0
+        when(reactionMapper.insertLike(eq(5L), eq(7L), any())).thenReturn(0);
+        when(reactionMapper.selectLikedShareIds(7L, List.of(5L))).thenReturn(List.of(5L));
+        when(reactionMapper.countFavorite(5L, 7L)).thenReturn(0);
+
+        ShareReactionVO state = service.toggleLike(5L, true);
+
+        assertTrue(state.liked());
+        verify(reactionMapper, never()).changeLikeCount(anyLong(), anyInt());
+    }
+
+    @Test
+    void firstLikeIncrementsCountOnce() {
+        when(shareMapper.selectRowById(5L)).thenReturn(row(5, 8, Share.STATUS_NORMAL));
+        when(reactionMapper.insertLike(eq(5L), eq(7L), any())).thenReturn(1);
+
+        service.toggleLike(5L, true);
+
+        verify(reactionMapper).changeLikeCount(5L, 1);
+    }
+
+    @Test
+    void unlikingWhenNeverLikedDoesNotTouchCount() {
+        when(shareMapper.selectRowById(5L)).thenReturn(row(5, 8, Share.STATUS_NORMAL));
+        when(reactionMapper.deleteLike(5L, 7L)).thenReturn(0);
+
+        service.toggleLike(5L, false);
+
+        verify(reactionMapper, never()).changeLikeCount(anyLong(), anyInt());
+    }
+
+    @Test
+    void cannotLikeDeletedShare() {
+        when(shareMapper.selectRowById(5L)).thenReturn(row(5, 8, Share.STATUS_DELETED));
+
+        assertThrows(ShareException.class, () -> service.toggleLike(5L, true));
+        assertThrows(ShareException.class, () -> service.toggleFavorite(5L, true));
+        verify(reactionMapper, never()).insertLike(anyLong(), anyLong(), any());
+        verify(reactionMapper, never()).insertFavorite(anyLong(), anyLong(), any());
+    }
+
+    @Test
+    void feedMarksCurrentUserReactions() {
+        when(shareMapper.countByStatus(1, null)).thenReturn(2L);
+        ShareRow a = row(1, 8, Share.STATUS_NORMAL);
+        ShareRow b = row(2, 9, Share.STATUS_NORMAL);
+        when(shareMapper.selectRows(1, null, 0, 20)).thenReturn(List.of(a, b));
+        when(reactionMapper.selectLikedShareIds(7L, List.of(1L, 2L))).thenReturn(List.of(1L));
+        when(reactionMapper.selectFavoriteShareIds(7L, List.of(1L, 2L))).thenReturn(List.of(2L));
+
+        var page = service.feed(1, 20);
+
+        assertEquals(2, page.total());
+        assertFalse(page.hasMore());
+        assertTrue(page.list().get(0).getLiked());
+        assertFalse(page.list().get(0).getFavorited());
+        assertFalse(page.list().get(1).getLiked());
+        assertTrue(page.list().get(1).getFavorited());
+    }
+
+    @Test
+    void pageSizeIsCappedAtFifty() {
+        when(shareMapper.countByStatus(1, null)).thenReturn(0L);
+
+        var page = service.feed(0, 9999);
+
+        assertEquals(1, page.page());
+        assertEquals(50, page.size());
+        verify(shareMapper).selectRows(1, null, 0, 50);
+    }
+
+    @Test
+    void unknownUserHasNoShares() {
+        when(userMapper.selectUserById(99L)).thenReturn(null);
+
+        assertThrows(com.createpen.fifteenhundun.common.exception.MyException.UserNotFoundException.class,
+                () -> service.byUser(99L, 1, 20));
+    }
+
+    @Test
+    void unauthenticatedRequestIsRejected() {
+        BaseContext.clearAll();
+
+        assertThrows(InsufficientPermissionsException.class, () -> service.feed(1, 20));
+        verify(shareMapper, never()).selectRows(anyInt(), isNull(), anyInt(), anyInt());
+    }
+}
