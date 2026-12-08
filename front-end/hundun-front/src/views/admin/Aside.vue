@@ -7,7 +7,7 @@ import { logout } from '@/utils/login/logout.js'
 const emit = defineEmits(['changeMenu']);
 
 const activeIndex = ref(0);
-const menuItems = ref(['用户管理', '邀请管理','处理反馈','操作面板','敬请期待']);
+const menuItems = ref(['用户管理', '邀请管理','处理反馈','操作面板','分享管理','敬请期待']);
 
 const handleChoose = (index) => {
   activeIndex.value = index;
@@ -18,6 +18,9 @@ const handleChoose = (index) => {
 const userStore = useUserStore();
 const userStatus = ref(userStore.userInfo.status);
 //底部按钮
+const handleFeed = async ()=>{
+  await router.push('/user/feed')
+}
 const handleHelp = async ()=>{
   await router.push('/help')
 }
@@ -49,6 +52,7 @@ const handleLogout = async ()=>{
 
     <el-divider></el-divider>
     <p>Ciallo～(∠・ω< )⌒★ <span>{{userStore.userInfo.nickname || userStore.userInfo.username}}</span> sama</p>
+    <button @click="handleFeed" class="footer-btn">回到分享广场</button>
     <button @click="handleHelp" class="footer-btn">寻求帮助</button>
     <button @click="handleLogout" class="footer-btn">退出登录</button>
 

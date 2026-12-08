@@ -1,0 +1,64 @@
+import request from '@/utils/request.js'
+
+// ---------- 查询 ----------
+
+// 时间流
+export const getFeedAPI = async (page = 1, size = 20) => {
+  return await request.get('/share/feed', { params: { page, size } })
+}
+
+// 某个用户的分享
+export const getUserSharesAPI = async (userId, page = 1, size = 20) => {
+  return await request.get(`/share/user/${userId}`, { params: { page, size } })
+}
+
+// 当前用户的收藏
+export const getFavoritesAPI = async (page = 1, size = 20) => {
+  return await request.get('/share/favorites', { params: { page, size } })
+}
+
+// 已删除的分享（管理员）
+export const getDeletedSharesAPI = async (page = 1, size = 20) => {
+  return await request.get('/admin/share/deleted', { params: { page, size } })
+}
+
+// 链接预览：{ title, summary, existingUsername }。后端最多抓取 3 秒，放宽超时
+export const previewUrlAPI = async (url) => {
+  return await request.get('/share/preview', { params: { url }, timeout: 8000 })
+}
+
+// ---------- 发布 / 修改 / 删除 ----------
+
+export const publishShareAPI = async (dto) => {
+  return await request.post('/share', dto)
+}
+
+export const updateShareAPI = async (id, dto) => {
+  return await request.put(`/share/${id}`, dto)
+}
+
+export const deleteShareAPI = async (id) => {
+  return await request.delete(`/share/${id}`)
+}
+
+export const restoreShareAPI = async (id) => {
+  return await request.put(`/share/${id}/restore`)
+}
+
+// ---------- 点赞 / 收藏 ----------
+
+export const likeShareAPI = async (id) => {
+  return await request.post(`/share/${id}/like`)
+}
+
+export const unlikeShareAPI = async (id) => {
+  return await request.delete(`/share/${id}/like`)
+}
+
+export const favoriteShareAPI = async (id) => {
+  return await request.post(`/share/${id}/favorite`)
+}
+
+export const unfavoriteShareAPI = async (id) => {
+  return await request.delete(`/share/${id}/favorite`)
+}

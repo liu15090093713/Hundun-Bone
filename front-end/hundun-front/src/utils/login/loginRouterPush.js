@@ -8,6 +8,7 @@ export const loginRouterPush = async () => {
     await router.replace('/admin')
   }
   else{
-    await router.replace('/user')
+    // 普通用户登录后直接进入时间流
+    await router.replace('/user/feed')
   }
 }

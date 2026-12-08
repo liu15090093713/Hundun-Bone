@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.createpen.fifteenhundun.module.share.mapper.ShareMapper">
+
+    <sql id="rowColumns">
+        s.id,
+        s.user_id         AS userId,
+        s.type,
+        s.url,
+        s.title,
+        s.summary,
+        s.content,
+        s.status,
+        s.like_count      AS likeCount,
+        s.deleted_at      AS deletedAt,
+        s.deleted_by      AS deletedBy,
+        s.created_at      AS createdAt,
+        s.updated_at      AS updatedAt,
+        u.id              AS authorId,
+        u.username        AS authorUsername,
+        u.nickname        AS authorNickname,
+        u.avatar_url      AS authorAvatarUrl
+    </sql>
+
+    <insert id="insertShare" parameterType="com.createpen.fifteenhundun.module.share.pojo.Entity.Share"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO share (user_id, type, url, title, summary, content, status, like_count, created_at, updated_at)
+        VALUES (#{userId}, #{type}, #{url}, #{title}, #{summary}, #{content}, #{status}, 0, #{createdAt}, #{updatedAt})
+    </insert>
+
+    <update id="updateShareContent" parameterType="com.createpen.fifteenhundun.module.share.pojo.Entity.Share">
+        UPDATE share
+        <set>
+            <if test="url != null">url = #{url},</if>
+            title = #{title},
+            summary = #{summary},
+            content = #{content},
+            updated_at = #{updatedAt},
+        </set>
+        WHERE id = #{id} AND status = 1
+    </update>
+
+    <update id="softDelete">
+        UPDATE share
+        SET status = 0, deleted_at = #{deletedAt}, deleted_by = #{deletedBy}, updated_at = #{deletedAt}
+        WHERE id = #{id} AND status = 1
+    </update>
+
+    <update id="restore">
+        UPDATE share
+        SET status = 1, deleted_at = NULL, deleted_by = NULL
+        WHERE id = #{id} AND status = 0
+    </update>
+
+    <sql id="rowFrom">
+        SELECT
+        <include refid="rowColumns"/>
+        FROM share s
+        JOIN users u ON u.id = s.user_id
+    </sql>
+
+    <select id="selectRowById" resultType="com.createpen.fifteenhundun.module.share.pojo.VO.ShareRow">
+        <include refid="rowFrom"/>
+        WHERE s.id = #{id}
+    </select>
+
+    <select id="selectRows" resultType="com.createpen.fifteenhundun.module.share.pojo.VO.ShareRow">
+        <include refid="rowFrom"/>
+        <where>
+            s.status = #{status}
+            <if test="userId != null">
+                AND s.user_id = #{userId}
+            </if>
+        </where>
+        <choose>
+            <when test="status == 0">
+                ORDER BY s.deleted_at DESC, s.id DESC
+            </when>
+            <otherwise>
+                ORDER BY s.created_at DESC, s.id DESC
+            </otherwise>
+        </choose>
+        LIMIT #{offset}, #{size}
+    </select>
+
+    <select id="countByStatus" resultType="long">
+        SELECT COUNT(*)
+        FROM share s
+        WHERE s.status = #{status}
+        <if test="userId != null">
+            AND s.user_id = #{userId}
+        </if>
+    </select>
+
+    <select id="selectFavoriteRows" resultType="com.createpen.fifteenhundun.module.share.pojo.VO.ShareRow">
+        SELECT
+        <include refid="rowColumns"/>
+        FROM share_favorite f
+        JOIN share s ON s.id = f.share_id
+        JOIN users u ON u.id = s.user_id
+        WHERE f.user_id = #{userId} AND s.status = 1
+        ORDER BY f.created_at DESC, f.share_id DESC
+        LIMIT #{offset}, #{size}
+    </select>
+
+    <select id="countFavorites" resultType="long">
+        SELECT COUNT(*)
+        FROM share_favorite f
+        JOIN share s ON s.id = f.share_id
+        WHERE f.user_id = #{userId} AND s.status = 1
+    </select>
+
+    <select id="selectLatestRowByUrl" resultType="com.createpen.fifteenhundun.module.share.pojo.VO.ShareRow">
+        <include refid="rowFrom"/>
+        WHERE s.url = #{url} AND s.status = 1
+        ORDER BY s.created_at DESC, s.id DESC
+        LIMIT 1
+    </select>
+
+    <select id="selectRowsByIds" resultType="com.createpen.fifteenhundun.module.share.pojo.VO.ShareRow">
+        <include refid="rowFrom"/>
+        WHERE s.id IN
+        <foreach collection="ids" item="item" open="(" separator="," close=")">
+            #{item}
+        </foreach>
+    </select>
+</mapper>

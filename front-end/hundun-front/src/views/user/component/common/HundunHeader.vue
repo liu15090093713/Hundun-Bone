@@ -21,14 +21,17 @@ const avatarSrc = computed(() => {
 const handleCommand =  async (command) => {
   if (command === 'info') {
     router.push('/user/info')
+  } else if (command === 'shares') {
+    if (userStore.userInfo?.id) router.push(`/user/shares/${userStore.userInfo.id}`)
   } else if (command === 'logout') {
     await logout()
   }
 }
 
 const list=[
-  { id: 1, name:'首页' ,to:'/user'},
-  { id: 2, name:'帮助' ,to:'/help'}
+  { id: 1, name:'分享广场' ,to:'/user/feed'},
+  { id: 2, name:'我的收藏' ,to:'/user/favorites'},
+  { id: 3, name:'帮助' ,to:'/help'}
 ]
 const handleRouter = async (to)=>{
   if (to) {
@@ -39,7 +42,7 @@ const handleRouter = async (to)=>{
 
 <template>
   <div class="header" >
-    <div class="logo-box" @click="router.push('/user')">
+    <div class="logo-box" @click="router.push('/user/feed')">
       <img src="@/assets/img/common/biglogo.png" alt="Logo">
     </div>
     <div class="main">
@@ -60,6 +63,10 @@ const handleRouter = async (to)=>{
           <el-dropdown-item command="info">
             <el-icon><User /></el-icon>
             <span>个人信息</span>
+          </el-dropdown-item>
+          <el-dropdown-item command="shares">
+            <el-icon><Promotion /></el-icon>
+            <span>我的分享</span>
           </el-dropdown-item>
           <el-dropdown-item divided command="logout">
             <el-icon><SwitchButton /></el-icon>

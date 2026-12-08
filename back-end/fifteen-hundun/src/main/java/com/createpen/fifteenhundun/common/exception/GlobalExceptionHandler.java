@@ -113,6 +113,13 @@ public class GlobalExceptionHandler {
         return Result.fail(400, e.getMessage());
     }
 
+    //分享业务异常（内容不合法、冷静期内、不是作者、分享不存在等，统一 400）
+    @ExceptionHandler
+    public Result<Void> handleShareException(ShareException e) {
+        log.warn("分享操作被拒绝: {}", e.getMessage());
+        return Result.fail(400, e.getMessage());
+    }
+
     //验证码相关的异常
     @ExceptionHandler
     public Result<Void> handleSendCodeException(SendCodeException e) {

@@ -1,11 +1,13 @@
 <script setup>
 import { useUserStore } from '@/stores/user.js'
 import { computed, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import defaultAvatar from '@/assets/img/common/user.jpg'
-import { User, Picture, Clock } from '@element-plus/icons-vue'
+import { User, Picture, Promotion, Star } from '@element-plus/icons-vue'
 import { OSS_DOMAIN } from '@/utils/config.js'
 
 const userStore = useUserStore()
+const router = useRouter()
 
 // 获取用户头像
 const avatarSrc = computed(() => {
@@ -21,11 +23,12 @@ const emit = defineEmits(['change-operation-type'])
 // 当前激活的菜单项索引
 const activeIndex = ref(0)
 
-// 菜单项列表
+// 菜单项列表。type=0/1 在右侧面板内切换；带 to 的项直接跳转页面
 const menuItems = [
   { name: '账号管理', icon: User, type: 0 },
   { name: '更改头像', icon: Picture, type: 1 },
-  { name: '敬请期待', icon: Clock, type: 2 }
+  { name: '我的分享', icon: Promotion, to: () => `/user/shares/${userStore.userInfo?.id}` },
+  { name: '我的收藏', icon: Star, to: () => '/user/favorites' }
 ]
 
 // 用户信息相关
@@ -36,8 +39,13 @@ const handleChangePic = ()=>{
 
 // 处理菜单项点击
 const handleMenuClick = (index) => {
+  const item = menuItems[index]
+  if (item.to) {
+    router.push(item.to())
+    return
+  }
   activeIndex.value = index
-  emit('change-operation-type', menuItems[index].type)
+  emit('change-operation-type', item.type)
 }
 </script>
 

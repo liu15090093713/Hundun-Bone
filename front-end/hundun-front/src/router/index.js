@@ -5,15 +5,22 @@ import { ElMessage } from 'element-plus'
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
-    { path:'/',redirect:'/login'},
+    { path:'/',redirect:'/user/feed'},
     { path:'/login', component:()=>import('@/views/login/Login.vue')},
     { path:'/help', component:()=>import('@/views/help/Help.vue')},
     { path:'/admin',component:()=>import('@/views/admin/AdminLayout.vue')},
     {
       path:'/user',
       component:()=>import('@/views/user/UserHome.vue'),
+      redirect:'/user/feed',
       children:[
         { path:'info', component:()=>import('@/views/user/component/Info/Info.vue')},
+        // 时间流：登录后的首页
+        { path:'feed', component:()=>import('@/views/share/Feed.vue')},
+        // 我的收藏
+        { path:'favorites', component:()=>import('@/views/share/Favorites.vue')},
+        // 某个用户的分享（我的分享 / TA 的分享共用）
+        { path:'shares/:userId', component:()=>import('@/views/share/UserShares.vue')},
       ]
     },
   ],
