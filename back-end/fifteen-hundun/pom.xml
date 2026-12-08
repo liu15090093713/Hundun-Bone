@@ -153,6 +153,13 @@
 		    <version>2.3.1</version>
 		</dependency>
 
+		<!-- 本地开发用的嵌入式 Redis（REDIS_EMBEDDED=true 时启用），生产环境不依赖它 -->
+		<dependency>
+			<groupId>com.github.codemonstur</groupId>
+			<artifactId>embedded-redis</artifactId>
+			<version>1.4.4</version>
+		</dependency>
+
 <!--		AOP相关依赖:springboot-starter-aop-->
 		<dependency>
     		<groupId>org.springframework.boot</groupId>
