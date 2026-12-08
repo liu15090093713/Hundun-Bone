@@ -15,8 +15,9 @@ FROM eclipse-temurin:17-jre
 WORKDIR /app
 COPY --from=build /build/target/*.jar app.jar
 
-# 服务器内存有限，限制堆上限；时区与国内使用一致
+# 服务器内存有限，限制堆上限；时区与国内使用一致。
+# 容器内没有 IPv6 出口：强制走 IPv4，否则访问带 AAAA 记录的网站会先卡在 IPv6 连接上直到超时（影响链接预览）
 ENV TZ=Asia/Shanghai \
-    JAVA_OPTS="-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError"
+    JAVA_OPTS="-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError -Djava.net.preferIPv4Stack=true"
 EXPOSE 5757
 ENTRYPOINT ["sh", "-c", "java $JAVA_OPTS -jar app.jar"]
