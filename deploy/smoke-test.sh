@@ -66,7 +66,8 @@ PY
       check "收藏" 200 "$(curl -s -m 8 "${auth[@]}" -X POST "$BASE/api/share/$SHARE_ID/favorite" | json 'd.get("code")')"
       check "删除自己的分享" 200 "$(curl -s -m 8 "${auth[@]}" -X DELETE "$BASE/api/share/$SHARE_ID" | json 'd.get("code")')"
       check "已删除列表可读" 200 "$(curl -s -m 8 "${auth[@]}" "$BASE/api/admin/share/deleted" | json 'd.get("code")')"
-      check "恢复分享" 200 "$(curl -s -m 8 "${auth[@]}" -X PUT "$BASE/api/share/$SHARE_ID/restore" | json 'd.get("code")')"
+      check "恢复分享" 200 "$(curl -s -m 8 "${auth[@]}" -X PUT "$BASE/api/admin/share/$SHARE_ID/restore" | json 'd.get("code")')"
+      check "恢复后出现在时间流" 1 "$(curl -s -m 8 "${auth[@]}" "$BASE/api/share/feed" | json 'd["data"]["total"]')"
       check "清理测试数据" 200 "$(curl -s -m 8 "${auth[@]}" -X DELETE "$BASE/api/share/$SHARE_ID" | json 'd.get("code")')"
     else
       echo "  info  发布被拒绝（code=$CODE）。新账号 10 分钟内属正常：$(echo "$PUB" | json 'd.get("message")')"
