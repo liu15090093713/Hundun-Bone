@@ -16,5 +16,6 @@ fifteen-hundun:
     host: ${REDIS_HOST:localhost}
     port: ${REDIS_PORT:6379}
     password: ${REDIS_PASSWORD:}
-    database: 0
+    # 与其他服务共用 Redis 时，用不同编号隔离数据
+    database: ${REDIS_DB:0}
     timeout: 10
