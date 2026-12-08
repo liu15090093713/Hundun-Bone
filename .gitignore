@@ -20,5 +20,9 @@ application-secret.yml
 *.local.yml
 .env
 .env.*
+# 模板文件需要提交
+!.env.example
+# 部署目录下的数据库备份
+deploy/backups/
 # WorkBuddy 本地工作数据
 /.workbuddy/

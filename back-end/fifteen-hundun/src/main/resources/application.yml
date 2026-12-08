@@ -25,6 +25,9 @@ app:
   jwt:
     secret: ${JWT_SECRET:}
     expiration-millis: ${JWT_EXPIRATION_MILLIS:86400000}
+  bootstrap:
+    # 仅在数据库里没有任何超级管理员时，用它创建用户名 admin 的初始管理员；创建后即可删除该环境变量
+    admin-password: ${BOOTSTRAP_ADMIN_PASSWORD:}
   cors:
     # 允许携带凭证的跨域来源，多个用英文逗号分隔
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5577,http://127.0.0.1:5577}

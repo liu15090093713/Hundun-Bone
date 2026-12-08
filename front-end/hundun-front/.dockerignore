@@ -1,0 +1,5 @@
+# 镜像里只需要源码与依赖清单
+node_modules
+dist
+Dockerfile
+.dockerignore
