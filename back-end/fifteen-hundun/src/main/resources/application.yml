@@ -39,6 +39,21 @@ app:
   security:
     # 只有部署在可信反向代理后面时才设为 true，否则 X-Forwarded-For 可被伪造
     trust-proxy-headers: ${TRUST_PROXY_HEADERS:false}
+    # 可信代理地址（单个 IP 或 CIDR，逗号分隔）。只有当请求的直接对端命中此列表时，
+    # 才读取 CF-Connecting-IP / X-Forwarded-For 作为真实客户端 IP（用于限流与审计）。
+    # Cloudflare Tunnel 部署时：cloudflared 与应用同主机填 127.0.0.1；
+    # 在 Docker 网络中填 cloudflared 容器所在的网段，例如 127.0.0.1,::1,172.16.0.0/12
+    trusted-proxies: ${TRUSTED_PROXIES:127.0.0.1,::1}
+  turnstile:
+    # 注册防机器人：Cloudflare Turnstile。开启后后端会强制向 Cloudflare 校验前端令牌，
+    # 校验失败、超时或服务不可用一律拒绝注册（不会放行）。
+    # 本地开发可用官方测试密钥（始终通过）：
+    #   site-key 1x00000000000000000000AA  secret-key 1x0000000000000000000000000000000AA
+    enabled: ${TURNSTILE_ENABLED:false}
+    site-key: ${TURNSTILE_SITE_KEY:}
+    secret-key: ${TURNSTILE_SECRET_KEY:}
+    verify-url: ${TURNSTILE_VERIFY_URL:https://challenges.cloudflare.com/turnstile/v0/siteverify}
+    timeout-millis: ${TURNSTILE_TIMEOUT_MILLIS:5000}
 
 # 阿里云OSS配置
 # AccessKey 优先从环境变量读取，本地开发放在 application-secret.yml 中

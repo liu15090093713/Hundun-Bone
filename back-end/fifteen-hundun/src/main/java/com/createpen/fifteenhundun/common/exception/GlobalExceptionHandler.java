@@ -106,6 +106,13 @@ public class GlobalExceptionHandler {
         return Result.fail(400, e.getMessage());
     }
 
+    //人机验证异常处理（令牌缺失/校验失败/验证服务不可用，统一 400，不暴露具体原因）
+    @ExceptionHandler
+    public Result<Void> handleCaptchaException(CaptchaException e) {
+        log.warn("人机验证未通过: {}", e.getMessage());
+        return Result.fail(400, e.getMessage());
+    }
+
     //验证码相关的异常
     @ExceptionHandler
     public Result<Void> handleSendCodeException(SendCodeException e) {

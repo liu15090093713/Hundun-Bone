@@ -28,6 +28,11 @@ export const addUser = async (user)=>{
   return await request.post('/user/register',user)
 }
 
+// 注册页人机验证配置：{ enabled, siteKey }（无需登录）
+export const getRegisterCaptchaConfig = async ()=>{
+  return await request.get('/user/register/captcha-config')
+}
+
 export const sendEmailCode = async (email, skipDefaultErrorHandling = false) =>{
   return await request.post('/user/login/email-code/send',{
     email:email

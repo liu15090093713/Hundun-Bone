@@ -37,12 +37,14 @@ public class LoginFilter implements Filter {
     //预先声明直接放行的请求
     private static final List<String> SKIP_URIS = Arrays.asList(
             "/user/login",                        // /user/login 下的所有接口
-            "/user/register"                              // 注册接口
+            "/user/register",                     // 注册接口（含 /user/register/admin）
+            "/user/register/captcha-config"       // 注册页人机验证配置
     );
     //对应 SKIP_URIS 中需要限制方法的路径（索引对应
     private static final List<String> SKIP_URIS_METHODS = Arrays.asList(
             "",                   // /user/login/*：允许所有方法
-            "POST"               // 注册接口：仅允许 POST
+            "POST",               // 注册接口：仅允许 POST
+            "GET"                 // 人机验证配置：仅允许 GET
     );
 
     public LoginFilter(RedisTemplate<String, Object> redisTemplate, UserService userService,

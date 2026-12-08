@@ -5,10 +5,13 @@ import com.createpen.fifteenhundun.common.context.BaseContext;
 import com.createpen.fifteenhundun.common.response.Result;
 import com.createpen.fifteenhundun.module.admin.pojo.DTO.DeleteUsersDTO;
 import com.createpen.fifteenhundun.module.auth.pojo.dto.RegisterDTO;
+import com.createpen.fifteenhundun.module.auth.service.RegisterGuard;
 import com.createpen.fifteenhundun.module.user.pojo.DTO.*;
 import com.createpen.fifteenhundun.module.user.pojo.Entity.User;
+import com.createpen.fifteenhundun.module.user.pojo.VO.RegisterCaptchaConfigVO;
 import com.createpen.fifteenhundun.module.user.pojo.VO.RegisterVO;
 import com.createpen.fifteenhundun.module.user.service.UserService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.*;
@@ -21,15 +24,32 @@ import org.springframework.web.multipart.MultipartFile;
 public class UserController {
 
     private final UserService userService;
+    private final RegisterGuard registerGuard;
 
-    public UserController(UserService userService) {
+    public UserController(UserService userService, RegisterGuard registerGuard) {
         this.userService = userService;
+        this.registerGuard = registerGuard;
+    }
+
+    /**
+     * 注册页人机验证配置（无需登录）。只告诉前端要不要渲染组件以及用哪个 siteKey
+     */
+    @GetMapping("/register/captcha-config")
+    public Result<RegisterCaptchaConfigVO> registerCaptchaConfig() {
+        boolean enabled = registerGuard.isCaptchaEnabled();
+        return Result.success(new RegisterCaptchaConfigVO(enabled, enabled ? registerGuard.getSiteKey() : null));
     }
 
     @RateLimit(count = 5, time = 60, key = "register:user")
     @PostMapping("/register")
-    public Result<RegisterVO> register(@Valid @RequestBody RegisterDTO dto)
+    public Result<RegisterVO> register(@Valid @RequestBody RegisterDTO dto, HttpServletRequest request)
     {
+        //1 蜜罐命中：返回与成功一致的响应，但不创建账号（不向机器人暴露被识别的原因）
+        if (registerGuard.isBot(dto, request)) {
+            return Result.success(new RegisterVO(dto.getUsername()));
+        }
+        //2 人机验证：开启后由后端强制校验，失败抛 CaptchaException → 400
+        registerGuard.verifyCaptcha(dto, request);
         log.info("用户注册");
         log.info("已经接收到请求:RegisterDTO信息为{}",dto.toString());
         RegisterVO r = userService.register(dto);

@@ -1,10 +1,10 @@
 <script setup>
-import { reactive, ref, watch } from 'vue'
+import { reactive, ref, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useUserStore } from '@/stores/user.js'
 import { useRouter } from 'vue-router'
 import { ArrowLeft, QuestionFilled, Message, View, Hide } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
-import { addUser } from '@/api/user.js'
+import { addUser, getRegisterCaptchaConfig } from '@/api/user.js'
 import { addAdmin } from '@/api/admin.js'
 
 // 定义 emits
@@ -22,8 +22,79 @@ const form = reactive({
   password: '',
   passwordAgain:'',
   phone:'',
-  email: ''
+  email: '',
+  // 蜜罐字段：真人不可见、始终为空；被自动填写即判定为机器人
+  websiteUrl: '',
+  // 人机验证令牌（Cloudflare Turnstile），由后端强制校验
+  turnstileToken: ''
 })
+
+//人机验证（Cloudflare Turnstile）相关
+const captchaEnabled = ref(false)
+const captchaSiteKey = ref('')
+const captchaFailed = ref(false)
+const turnstileEl = ref(null)
+let turnstileWidgetId = null
+
+const loadTurnstileScript = () => {
+  if (window.turnstile) return Promise.resolve()
+  if (!loadTurnstileScript.pending) {
+    loadTurnstileScript.pending = new Promise((resolve, reject) => {
+      const script = document.createElement('script')
+      script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'
+      script.async = true
+      script.defer = true
+      script.onload = () => resolve()
+      script.onerror = () => {
+        loadTurnstileScript.pending = null
+        reject(new Error('turnstile script load failed'))
+      }
+      document.head.appendChild(script)
+    })
+  }
+  return loadTurnstileScript.pending
+}
+
+const renderTurnstile = async () => {
+  if (!captchaEnabled.value || adminOrNot.value || turnstileWidgetId !== null) return
+  try {
+    await loadTurnstileScript()
+  } catch (e) {
+    captchaFailed.value = true
+    return
+  }
+  await nextTick()
+  if (!turnstileEl.value || turnstileWidgetId !== null) return
+  turnstileWidgetId = window.turnstile.render(turnstileEl.value, {
+    sitekey: captchaSiteKey.value,
+    callback: (token) => {
+      form.turnstileToken = token
+      captchaFailed.value = false
+    },
+    // 令牌有效期约 5 分钟，过期后必须重新验证
+    'expired-callback': () => { form.turnstileToken = '' },
+    'error-callback': () => {
+      form.turnstileToken = ''
+      captchaFailed.value = true
+    }
+  })
+}
+
+// 注册被拒后令牌已作废，重置组件让用户重新验证
+const resetTurnstile = () => {
+  form.turnstileToken = ''
+  if (turnstileWidgetId !== null && window.turnstile) {
+    window.turnstile.reset(turnstileWidgetId)
+  }
+}
+
+const removeTurnstile = () => {
+  if (turnstileWidgetId !== null && window.turnstile) {
+    window.turnstile.remove(turnstileWidgetId)
+  }
+  turnstileWidgetId = null
+  form.turnstileToken = ''
+}
 //表单验证相关
 const rules = {
   username: [
@@ -100,10 +171,33 @@ const showPasswordAgain = ref(false)
 watch(adminOrNot, (newVal) => {
   // 0:index
   emit('changeDialogShow', [0,newVal])
+  // 管理员注册凭邀请码，不需要人机验证；切回普通用户注册时重新渲染组件
+  if (newVal) {
+    removeTurnstile()
+  } else {
+    renderTurnstile()
+  }
 })
 const dialogVisible = ref(false)
 watch(dialogVisible, (newVal) => {
     emit('changeDialogShow', [1,newVal])
+})
+
+onMounted(async () => {
+  try {
+    const res = await getRegisterCaptchaConfig()
+    captchaEnabled.value = !!res.data?.enabled
+    captchaSiteKey.value = res.data?.siteKey || ''
+  } catch (e) {
+    // 配置拉取失败时按未开启处理，后端仍会强制校验，不会形成绕过
+    captchaEnabled.value = false
+    return
+  }
+  await renderTurnstile()
+})
+
+onBeforeUnmount(() => {
+  removeTurnstile()
 })
 
 
@@ -132,9 +226,14 @@ const handleRegister = async () => {
   }
   //用户注册
   else {
+    if (captchaEnabled.value && !form.turnstileToken) {
+      ElMessage.warning('请先完成人机验证')
+      return false
+    }
     const dto = {
       username: form.username,
-      password: form.password
+      password: form.password,
+      websiteUrl: form.websiteUrl
     }
 
     // 只有当手机号不为空时才添加
@@ -146,7 +245,16 @@ const handleRegister = async () => {
     if (form.email) {
       dto.email = form.email
     }
-    await addUser(dto)
+    if (captchaEnabled.value) {
+      dto.turnstileToken = form.turnstileToken
+    }
+    try {
+      await addUser(dto)
+    } catch (e) {
+      // 错误提示由请求拦截器统一处理，这里只需重置已作废的人机验证令牌
+      resetTurnstile()
+      return false
+    }
 
   }
   ElMessage.success(`欢迎!${form.username}`)
@@ -169,6 +277,16 @@ const handleRegister = async () => {
       <div class="logo-box">
         <img src="@/assets/img/login/zhuce.png" alt="">
       </div>
+<!--   蜜罐字段：真人不可见且不可聚焦，自动填写所有输入框的脚本会被后端静默丢弃   -->
+      <input
+        v-model="form.websiteUrl"
+        type="text"
+        name="website-url"
+        tabindex="-1"
+        autocomplete="off"
+        aria-hidden="true"
+        class="hp-field"
+      >
 <!--   表单项   -->
       <el-form-item prop="importantPassword" v-if="adminOrNot">
         <el-input v-model.trim="form.importantPassword" placeholder="请输入管理员邀请码" prefix-icon="lock"></el-input>
@@ -213,6 +331,11 @@ const handleRegister = async () => {
       <el-form-item prop="email">
         <el-input v-model.trim="form.email" placeholder="请输入邮箱" :prefix-icon="Message"></el-input>
       </el-form-item>
+<!--   人机验证（仅普通用户注册且后端开启时渲染）   -->
+      <div v-if="captchaEnabled && !adminOrNot" class="captcha-box">
+        <div ref="turnstileEl"></div>
+        <div v-if="captchaFailed" class="captcha-tip">人机验证加载失败，请检查网络后刷新页面重试</div>
+      </div>
 <!--   管理员注册开关   -->
       <el-switch
         v-model="adminOrNot"
@@ -268,6 +391,27 @@ const handleRegister = async () => {
       object-fit: contain;
     }
 
+  }
+  /* 蜜罐字段：移出可视区域且不可交互，但不能用 display:none（部分脚本会跳过隐藏字段） */
+  .hp-field{
+    position: absolute;
+    left: -9999px;
+    top: -9999px;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .captcha-box{
+    min-height: 65px;
+    margin-bottom: 15px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    .captcha-tip{
+      color: #C3272B;
+      font-size: 12px;
+    }
   }
   a{
     display: block;

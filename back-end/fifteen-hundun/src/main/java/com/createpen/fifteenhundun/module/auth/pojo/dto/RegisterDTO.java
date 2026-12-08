@@ -36,8 +36,21 @@ private String phone;
 @Email(message = "邮箱格式错误")
 private String email;
 
+/**
+ * Cloudflare Turnstile 前端令牌。开启人机验证后由后端强制向 Cloudflare 校验，
+ * 缺失或不合法一律拒绝注册
+ */
+@Size(max = 2048, message = "人机验证令牌不合法")
+private String turnstileToken;
 
-    //重写toString方法
+/**
+ * 蜜罐字段：页面上不可见、真人始终留空。被填写即判定为机器人，请求被静默丢弃
+ */
+@Size(max = 500, message = "请求不合法")
+private String websiteUrl;
+
+
+    //重写toString方法（不输出令牌类字段）
     @Override
     public String toString() {
         return "RegisterDTO{" +
