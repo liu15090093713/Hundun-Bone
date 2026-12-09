@@ -1,20 +1,25 @@
 <script setup>
 import { ref } from 'vue'
-import { Promotion } from '@element-plus/icons-vue'
+import { useRouter } from 'vue-router'
+import { CollectionTag, Promotion } from '@element-plus/icons-vue'
 import { useUserStore } from '@/stores/user.js'
 import { getFeedAPI } from '@/api/share.js'
+import ForumShell from '@/views/share/ForumShell.vue'
 import ShareList from '@/views/share/ShareList.vue'
+import ShareComposer from '@/views/share/ShareComposer.vue'
 import SharePublishDialog from '@/views/share/SharePublishDialog.vue'
 
 /**
  * 时间流：登录后的首页。所有分享按发布时间倒序排列
  */
+const router = useRouter()
 const userStore = useUserStore()
+
 const listRef = ref(null)
 const dialogVisible = ref(false)
 const editingShare = ref(null)
 
-const openCompose = () => {
+const openComposeLink = () => {
   editingShare.value = null
   dialogVisible.value = true
 }
@@ -26,112 +31,51 @@ const openEdit = (share) => {
 
 const onSaved = (share) => {
   if (editingShare.value) {
+    // 编辑后位置不变，整页重新加载最简单
     listRef.value?.reload()
   } else {
     // 新发布的插到最前面，不必整页刷新
     listRef.value?.prepend(share)
   }
 }
+
+const goMine = () => {
+  if (userStore.userInfo?.id) router.push(`/user/shares/${userStore.userInfo.id}`)
+}
 </script>
 
 <template>
-  <div class="feed">
-    <div class="feed-inner">
-      <section class="hero">
-        <div class="hero-text">
-          <h1>今天看到什么有意思的？</h1>
-          <p>{{ userStore.userInfo?.nickname || userStore.userInfo?.username }}，把好东西分享出来，或者逛逛别人发现了什么</p>
-        </div>
-        <el-button type="primary" round size="large" @click="openCompose">
-          <el-icon style="margin-right: 6px;"><Promotion /></el-icon>分享
-        </el-button>
-      </section>
+  <ForumShell>
+    <h1 class="forum-visually-hidden">分享广场</h1>
 
-      <ShareList ref="listRef" :fetcher="getFeedAPI" empty-text="还没有人分享，来发第一条吧">
-        <template #empty>
-          <p class="empty-title">这里还空着</p>
-          <p class="empty-text">把你今天看到的有意思的项目或链接分享出来吧</p>
-          <el-button type="primary" round @click="openCompose">
-            <el-icon style="margin-right: 6px;"><Promotion /></el-icon>发第一条
-          </el-button>
-        </template>
-      </ShareList>
-    </div>
+    <ShareComposer @published="listRef?.prepend($event)" @compose-link="openComposeLink" />
 
-    <SharePublishDialog
-      v-model="dialogVisible"
-      :share="editingShare"
-      @saved="onSaved"
-    />
-  </div>
+    <ShareList
+      ref="listRef"
+      :fetcher="getFeedAPI"
+      @edit="openEdit"
+    >
+      <template #empty>
+        <p class="forum-empty__title">这里还空着</p>
+        <p class="forum-empty__text">把你今天看到的有意思的项目或网址分享出来吧。</p>
+        <button class="forum-btn forum-btn--ghost" type="button" @click="openComposeLink">
+          <el-icon><Promotion /></el-icon>分享一个网址
+        </button>
+      </template>
+    </ShareList>
+
+    <template #aside>
+      <router-link class="forum-side-link" to="/user/favorites">
+        <span>我的收藏</span>
+        <el-icon><CollectionTag /></el-icon>
+      </router-link>
+      <button class="forum-side-link" type="button" @click="goMine">
+        <span>我的分享</span>
+        <el-icon><Promotion /></el-icon>
+      </button>
+      <p class="forum-side-note">新注册的账号 10 分钟后可以发布。只能分享 http 或 https 开头的网址。</p>
+    </template>
+  </ForumShell>
+
+  <SharePublishDialog v-model="dialogVisible" :share="editingShare" @saved="onSaved" />
 </template>
-
-<style scoped lang="less">
-.feed {
-  padding: 20px 16px 40px;
-}
-.feed-inner {
-  width: 100%;
-  max-width: 720px;
-  margin: 0 auto;
-}
-.hero {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 16px;
-  padding: 20px 24px;
-  background: #fff;
-  border-radius: 16px;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.05);
-  .hero-text {
-    min-width: 0;
-    h1 {
-      font-size: 22px;
-      font-weight: 700;
-      color: #1f2329;
-    }
-    p {
-      margin-top: 6px;
-      font-size: 14px;
-      color: #777;
-    }
-  }
-}
-.empty-title {
-  font-size: 18px;
-  font-weight: 600;
-  color: #333;
-}
-.empty-text {
-  margin: 10px 0 20px;
-  font-size: 14px;
-  color: #999;
-}
-.el-button--primary {
-  background-color: #C3272B;
-  border-color: #C3272B;
-  &:hover,
-  &:focus {
-    background-color: #D64A4F;
-    border-color: #D64A4F;
-  }
-}
-@media (max-width: 600px) {
-  .feed {
-    padding: 14px 10px 30px;
-  }
-  .hero {
-    flex-direction: column;
-    align-items: stretch;
-    padding: 16px;
-    h1 {
-      font-size: 19px;
-    }
-    .el-button {
-      width: 100%;
-    }
-  }
-}
-</style>

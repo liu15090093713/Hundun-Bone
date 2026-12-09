@@ -1,12 +1,13 @@
 <script setup>
 import { computed, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
-import { Link, Loading, Promotion } from '@element-plus/icons-vue'
+import { Link, Loading } from '@element-plus/icons-vue'
 import { previewUrlAPI, publishShareAPI, updateShareAPI } from '@/api/share.js'
 
 /**
- * 发布 / 编辑分享的对话框。
- * modelValue 控制显隐；share 传入已有分享时为编辑模式（类型不可改）。
+ * 分享链接 / 编辑分享的对话框。
+ * modelValue 控制显隐；share 传入已有分享时为编辑模式，否则是发布一条链接分享。
+ * （纯文字的发布在页面顶部的输入框里完成，不经过这里。）
  */
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
@@ -15,11 +16,11 @@ const props = defineProps({
 const emit = defineEmits(['update:modelValue', 'saved'])
 
 const LINK = 1
-const TEXT = 2
 const LINK_COMMENT_MAX = 500
 const TEXT_MAX = 2000
 
 const isEdit = computed(() => !!props.share)
+const isLink = computed(() => form.type === LINK)
 const visible = computed({
   get: () => props.modelValue,
   set: (value) => emit('update:modelValue', value)
@@ -41,19 +42,19 @@ const form = reactive({
   content: ''
 })
 
-const contentMax = computed(() => (form.type === LINK ? LINK_COMMENT_MAX : TEXT_MAX))
-const contentLabel = computed(() => (form.type === LINK ? '推荐语' : '内容'))
+const contentMax = computed(() => (isLink.value ? LINK_COMMENT_MAX : TEXT_MAX))
+const contentLabel = computed(() => (isLink.value ? '你的推荐语' : '内容'))
 
 const rules = computed(() => ({
-  url: form.type === LINK
+  url: isLink.value
     ? [
-        { required: true, message: '请输入链接', trigger: 'blur' },
-        { pattern: /^https?:\/\/\S+$/i, message: '仅支持 http 或 https 链接', trigger: 'blur' },
-        { max: 2048, message: '链接过长', trigger: 'blur' }
+        { required: true, message: '请输入网址', trigger: 'blur' },
+        { pattern: /^https?:\/\/\S+$/i, message: '仅支持 http 或 https 开头的网址', trigger: 'blur' },
+        { max: 2048, message: '网址过长', trigger: 'blur' }
       ]
     : [],
   content: [
-    { required: true, message: form.type === LINK ? '写一两句推荐语吧' : '请输入内容', trigger: 'blur' },
+    { required: true, message: isLink.value ? '写一两句推荐语吧' : '请输入内容', trigger: 'blur' },
     { max: contentMax.value, message: `${contentLabel.value}最多 ${contentMax.value} 字`, trigger: 'blur' }
   ]
 }))
@@ -77,7 +78,7 @@ watch(() => props.modelValue, (open) => {
 
 const isHttpUrl = (value) => /^https?:\/\/\S+$/i.test(value || '')
 
-// 粘贴链接后自动抓取标题和简介；抓不到就提示手填
+// 粘贴网址后自动抓取标题和简介；抓不到就提示手填
 let previewTimer = null
 const schedulePreview = () => {
   if (previewTimer) clearTimeout(previewTimer)
@@ -94,11 +95,11 @@ const fetchPreview = async () => {
     if (!form.title && data.title) form.title = data.title
     if (!form.summary && data.summary) form.summary = data.summary
     existingHint.value = data.existingUsername
-      ? `${data.existingUsername} 之前分享过这个链接，可以继续分享并写下你的看法`
+      ? `${data.existingUsername} 之前分享过这个网址，你仍然可以分享并写下自己的看法。`
       : ''
     fetchFailed.value = !data.title
   } catch (e) {
-    // 链接不合法或服务不可用时由拦截器提示，用户仍可手动填写标题
+    // 网址不合法或服务不可用时由拦截器提示，用户仍可手动填写标题
     fetchFailed.value = true
   } finally {
     previewLoading.value = false
@@ -107,9 +108,9 @@ const fetchPreview = async () => {
 
 const buildDto = () => ({
   type: form.type,
-  url: form.type === LINK ? form.url.trim() : null,
-  title: form.type === LINK ? form.title.trim() : null,
-  summary: form.type === LINK ? form.summary.trim() : null,
+  url: isLink.value ? form.url.trim() : null,
+  title: isLink.value ? form.title.trim() : null,
+  summary: isLink.value ? form.summary.trim() : null,
   content: form.content.trim()
 })
 
@@ -127,7 +128,7 @@ const submit = async () => {
     const res = props.share
       ? await updateShareAPI(props.share.id, dto)
       : await publishShareAPI(dto)
-    ElMessage.success(props.share ? '已保存修改' : '分享成功')
+    ElMessage.success(props.share ? '已保存修改' : '已发布')
     emit('saved', res.data)
     visible.value = false
   } catch (e) {
@@ -141,26 +142,23 @@ const submit = async () => {
 <template>
   <el-dialog
     v-model="visible"
-    :title="isEdit ? '编辑分享' : '分享一点有意思的东西'"
-    width="560px"
-    class="publish-dialog"
+    :title="isEdit ? (isLink ? '编辑链接分享' : '编辑分享') : '分享一个链接'"
+    width="580px"
+    class="forum-dialog"
     :close-on-click-modal="false"
     :close-on-press-escape="!submitting"
     append-to-body
   >
-    <el-form ref="formRef" :model="form" :rules="rules" label-position="top">
-      <el-form-item v-if="!isEdit" label="分享类型">
-        <el-radio-group v-model="form.type">
-          <el-radio-button :value="LINK">链接</el-radio-button>
-          <el-radio-button :value="TEXT">纯文字</el-radio-button>
-        </el-radio-group>
-      </el-form-item>
+    <p v-if="!isEdit" class="lead">粘贴网址后会自动获取标题和简介，你可以修改它们。</p>
 
-      <template v-if="form.type === LINK">
-        <el-form-item label="链接" prop="url">
+    <el-form ref="formRef" :model="form" :rules="rules" label-position="top">
+      <template v-if="isLink">
+        <el-form-item label="网址" prop="url">
           <el-input
             v-model.trim="form.url"
-            placeholder="https:// 粘贴链接后自动获取标题"
+            placeholder="https://"
+            inputmode="url"
+            autocomplete="off"
             clearable
             @input="schedulePreview"
           >
@@ -171,11 +169,11 @@ const submit = async () => {
           </el-input>
         </el-form-item>
         <p v-if="existingHint" class="tip">{{ existingHint }}</p>
-        <p v-else-if="fetchFailed && isHttpUrl(form.url)" class="tip warn">
+        <p v-else-if="fetchFailed && isHttpUrl(form.url)" class="tip tip--warn">
           没能自动获取标题，请手动填写
         </p>
         <el-form-item label="标题" prop="title">
-          <el-input v-model="form.title" maxlength="300" show-word-limit placeholder="网页标题（可修改）" />
+          <el-input v-model="form.title" maxlength="300" show-word-limit placeholder="网页标题" />
         </el-form-item>
         <el-form-item label="简介" prop="summary">
           <el-input
@@ -184,7 +182,7 @@ const submit = async () => {
             :rows="2"
             maxlength="500"
             show-word-limit
-            placeholder="网页简介（可修改）"
+            placeholder="网页简介"
           />
         </el-form-item>
       </template>
@@ -193,10 +191,10 @@ const submit = async () => {
         <el-input
           v-model="form.content"
           type="textarea"
-          :rows="form.type === LINK ? 3 : 6"
+          :rows="isLink ? 3 : 6"
           :maxlength="contentMax"
           show-word-limit
-          :placeholder="form.type === LINK ? '为什么觉得有意思？一两句就好' : '写下想分享的内容'"
+          :placeholder="isLink ? '为什么觉得有意思？一两句就好' : '写下想分享的内容'"
         />
       </el-form-item>
     </el-form>
@@ -204,42 +202,8 @@ const submit = async () => {
     <template #footer>
       <el-button :disabled="submitting" @click="visible = false">取消</el-button>
       <el-button type="primary" :loading="submitting" @click="submit">
-        <el-icon v-if="!submitting" style="margin-right: 4px;"><Promotion /></el-icon>
         {{ isEdit ? '保存' : '发布' }}
       </el-button>
     </template>
   </el-dialog>
 </template>
-
-<style lang="less">
-.publish-dialog {
-  .el-dialog {
-    border-radius: 18px;
-  }
-  .el-radio-button__original-radio:checked + .el-radio-button__inner {
-    background-color: #C3272B;
-    border-color: #C3272B;
-    box-shadow: -1px 0 0 0 #C3272B;
-  }
-  .el-button--primary {
-    background-color: #C3272B;
-    border-color: #C3272B;
-    &:hover,
-    &:focus {
-      background-color: #D64A4F;
-      border-color: #D64A4F;
-    }
-  }
-  .tip {
-    margin: -8px 0 14px;
-    font-size: 12px;
-    color: #888;
-    &.warn {
-      color: #C3272B;
-    }
-  }
-  @media (max-width: 600px) {
-    width: 92% !important;
-  }
-}
-</style>

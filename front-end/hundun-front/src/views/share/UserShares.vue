@@ -1,17 +1,17 @@
 <script setup>
 import { computed, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import { ArrowLeft } from '@element-plus/icons-vue'
+import { useRoute } from 'vue-router'
 import { useUserStore } from '@/stores/user.js'
 import { getUserSharesAPI } from '@/api/share.js'
+import ForumShell from '@/views/share/ForumShell.vue'
 import ShareList from '@/views/share/ShareList.vue'
+import ShareComposer from '@/views/share/ShareComposer.vue'
 import SharePublishDialog from '@/views/share/SharePublishDialog.vue'
 
 /**
  * 某个用户的分享页（"我的分享"和"TA 的分享"共用）
  */
 const route = useRoute()
-const router = useRouter()
 const userStore = useUserStore()
 
 const listRef = ref(null)
@@ -29,7 +29,12 @@ const pageTitle = computed(() => {
   return name ? `${name} 的分享` : 'TA 的分享'
 })
 
-const openCompose = () => {
+const subtitle = computed(() => {
+  const total = listRef.value?.total || 0
+  return total > 0 ? `共 ${total} 条` : ''
+})
+
+const openComposeLink = () => {
   editingShare.value = null
   dialogVisible.value = true
 }
@@ -38,104 +43,41 @@ const openEdit = (share) => {
   editingShare.value = share
   dialogVisible.value = true
 }
-
-const back = () => {
-  router.push('/user/feed')
-}
 </script>
 
 <template>
-  <div class="user-shares">
-    <div class="user-shares-inner">
-      <header class="page-head">
-        <button class="back" type="button" aria-label="返回时间流" @click="back">
-          <el-icon><ArrowLeft /></el-icon>返回
-        </button>
-        <h1>{{ pageTitle }}</h1>
-      </header>
+  <ForumShell :title="pageTitle" :subtitle="subtitle" back-to="/user/feed">
+    <template v-if="isMe" #aside>
+      <router-link class="forum-side-link" to="/user/favorites">
+        <span>我的收藏</span>
+      </router-link>
+    </template>
 
-      <ShareList
-        ref="listRef"
-        :key="userId"
-        :fetcher="(page, size) => getUserSharesAPI(userId, page, size)"
-        :show-author="false"
-        :empty-text="isMe ? '你还没有分享过，来发第一条吧' : 'TA 还没有分享过'"
-        @edit="openEdit"
-      >
-        <template v-if="isMe" #toolbar>
-          <div class="toolbar">
-            <el-button type="primary" round @click="openCompose">分享</el-button>
-          </div>
+    <!-- 只有在自己的页面里才能发布 -->
+    <ShareComposer v-if="isMe" @published="listRef?.prepend($event)" @compose-link="openComposeLink" />
+
+    <ShareList
+      ref="listRef"
+      :key="userId"
+      :fetcher="(page, size) => getUserSharesAPI(userId, page, size)"
+      :show-author="false"
+      @edit="openEdit"
+    >
+      <template #empty>
+        <template v-if="isMe">
+          <p class="forum-empty__title">你还没有分享过</p>
+          <p class="forum-empty__text">在分享广场看到好的链接，顺手分享出来吧。</p>
         </template>
-      </ShareList>
-    </div>
+        <template v-else>
+          <p class="forum-empty__title">还没有分享</p>
+        </template>
+      </template>
+    </ShareList>
+  </ForumShell>
 
-    <SharePublishDialog v-model="dialogVisible" :share="editingShare" @saved="listRef?.reload()" />
-  </div>
+  <SharePublishDialog
+    v-model="dialogVisible"
+    :share="editingShare"
+    @saved="editingShare ? listRef?.reload() : listRef?.prepend($event)"
+  />
 </template>
-
-<style scoped lang="less">
-.user-shares {
-  padding: 20px 16px 40px;
-}
-.user-shares-inner {
-  width: 100%;
-  max-width: 720px;
-  margin: 0 auto;
-}
-.page-head {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  margin-bottom: 16px;
-  padding: 16px 20px;
-  background: #fff;
-  border-radius: 16px;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.05);
-  h1 {
-    font-size: 20px;
-    font-weight: 700;
-    color: #1f2329;
-  }
-}
-.back {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 6px 12px;
-  border-radius: 999px;
-  font-size: 13px;
-  color: #666;
-  cursor: pointer;
-  transition: all 0.2s;
-  &:hover {
-    background: #FFF3E0;
-    color: #C3272B;
-  }
-}
-.toolbar {
-  display: flex;
-  justify-content: flex-end;
-  margin-bottom: 14px;
-}
-.el-button--primary {
-  background-color: #C3272B;
-  border-color: #C3272B;
-  &:hover,
-  &:focus {
-    background-color: #D64A4F;
-    border-color: #D64A4F;
-  }
-}
-@media (max-width: 600px) {
-  .user-shares {
-    padding: 14px 10px 30px;
-  }
-  .page-head {
-    padding: 12px 14px;
-    h1 {
-      font-size: 18px;
-    }
-  }
-}
-</style>

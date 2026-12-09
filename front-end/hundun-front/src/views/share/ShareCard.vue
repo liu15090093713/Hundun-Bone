@@ -2,9 +2,8 @@
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import defaultAvatar from '@/assets/img/common/user.jpg'
 import { useUserStore } from '@/stores/user.js'
-import { formatShareTime, resolveAvatar } from '@/utils/shareTime.js'
+import { formatShareTime } from '@/utils/shareTime.js'
 import {
   deleteShareAPI, favoriteShareAPI, likeShareAPI, unfavoriteShareAPI, unlikeShareAPI
 } from '@/api/share.js'
@@ -25,7 +24,7 @@ const isAdmin = computed(() => Number(userStore.userInfo?.status) >= 2)
 const isOwner = computed(() => String(userStore.userInfo?.id) === String(props.share.userId))
 const canEdit = computed(() => isOwner.value)
 const canDelete = computed(() => isOwner.value || isAdmin.value)
-const avatarSrc = computed(() => resolveAvatar(props.share.author?.avatarUrl) || defaultAvatar)
+const isLink = computed(() => props.share.type === 1)
 const authorName = computed(() => props.share.author?.nickname || props.share.author?.username || '匿名')
 // 只有 http/https 才渲染成可点击链接
 const safeUrl = computed(() => (/^https?:\/\//i.test(props.share.url || '') ? props.share.url : null))
@@ -76,7 +75,6 @@ const toggleFavorite = async () => {
       ? await unfavoriteShareAPI(props.share.id)
       : await favoriteShareAPI(props.share.id)
     applyReaction(res.data)
-    if (res.data?.favorited) ElMessage.success('已收藏')
   } catch (e) {
     // 错误提示由请求拦截器统一处理
   } finally {
@@ -109,208 +107,58 @@ const confirmDelete = async () => {
 </script>
 
 <template>
-  <article class="share-card">
-    <header v-if="showAuthor" class="share-head">
-      <div class="author" @click="goAuthor">
-        <img class="avatar" :src="avatarSrc" alt="">
-        <span class="name">{{ authorName }}</span>
-      </div>
-      <span class="time">
-        {{ formatShareTime(share.createdAt) }}<template v-if="share.edited"> · 已编辑</template>
-      </span>
-    </header>
+  <article class="forum-entry">
+    <div class="forum-entry__meta">
+      <button v-if="showAuthor" class="forum-entry__author" type="button" @click="goAuthor">
+        {{ authorName }}
+      </button>
+      <span class="forum-entry__time">{{ formatShareTime(share.createdAt) }}</span>
+      <span v-if="share.edited" class="forum-entry__time">已编辑</span>
+    </div>
 
-    <template v-if="share.type === 1">
+    <template v-if="isLink">
       <a
         v-if="safeUrl"
-        class="link-title"
+        class="forum-entry__title"
         :href="safeUrl"
         target="_blank"
         rel="noopener noreferrer nofollow"
-      >{{ share.title || share.url }}<el-icon><Link /></el-icon></a>
-      <span v-else class="link-title">{{ share.title || share.url }}</span>
-      <div v-if="host" class="link-host">{{ host }}</div>
-      <p v-if="share.summary" class="summary">{{ share.summary }}</p>
+      >{{ share.title || share.url }}</a>
+      <span v-else class="forum-entry__title">{{ share.title || share.url }}</span>
+      <span v-if="host" class="forum-entry__host">{{ host }}</span>
+      <p v-if="share.summary" class="forum-entry__note">{{ share.summary }}</p>
+      <p v-if="share.content" class="forum-entry__text">{{ share.content }}</p>
     </template>
 
-    <p class="content" :class="{ 'text-body': share.type !== 1 }">{{ share.content }}</p>
+    <p v-else class="forum-entry__text">{{ share.content }}</p>
 
-    <footer class="share-foot">
+    <div class="forum-entry__actions">
       <button
-        class="act"
-        :class="{ active: share.liked }"
-        :disabled="busy"
+        class="forum-act"
         type="button"
-        aria-label="点赞"
+        :aria-pressed="share.liked ? 'true' : 'false'"
+        :disabled="busy"
         @click="toggleLike"
       >
-        <el-icon><Pointer /></el-icon><span>{{ share.likeCount || 0 }}</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 11v9M7 11l3.5-7a2 2 0 0 1 3.8 1.2L13.6 9H19a2 2 0 0 1 2 2.4l-1.4 6.8A3 3 0 0 1 16.7 20H7"/></svg>
+        <span>{{ share.liked ? '已赞' : '赞' }}</span>
+        <span class="forum-entry__count">{{ share.likeCount || 0 }}</span>
       </button>
       <button
-        class="act"
-        :class="{ active: share.favorited }"
-        :disabled="busy"
+        class="forum-act"
         type="button"
+        :aria-pressed="share.favorited ? 'true' : 'false'"
+        :disabled="busy"
         @click="toggleFavorite"
       >
-        <el-icon><component :is="share.favorited ? 'StarFilled' : 'Star'" /></el-icon>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></svg>
         <span>{{ share.favorited ? '已收藏' : '收藏' }}</span>
       </button>
       <span class="spacer"></span>
-      <button v-if="canEdit" class="act muted" type="button" @click="emit('edit', share)">
-        <el-icon><Edit /></el-icon><span>编辑</span>
+      <button v-if="canEdit" class="forum-act" type="button" @click="emit('edit', share)">编辑</button>
+      <button v-if="canDelete" class="forum-act forum-act--danger" type="button" @click="confirmDelete">
+        删除
       </button>
-      <button v-if="canDelete" class="act muted danger" type="button" @click="confirmDelete">
-        <el-icon><Delete /></el-icon><span>删除</span>
-      </button>
-    </footer>
+    </div>
   </article>
 </template>
-
-<style scoped lang="less">
-.share-card {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 18px 20px;
-  background: #fff;
-  border: 1px solid rgba(195, 39, 43, 0.06);
-  border-radius: 16px;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
-}
-.share-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-.author {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  cursor: pointer;
-  .avatar {
-    width: 32px;
-    height: 32px;
-    border-radius: 50%;
-    object-fit: cover;
-    flex-shrink: 0;
-  }
-  .name {
-    font-weight: 600;
-    color: #333;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  &:hover .name {
-    color: #C3272B;
-  }
-}
-.time {
-  flex-shrink: 0;
-  font-size: 12px;
-  color: #999;
-}
-.link-title {
-  display: flex;
-  align-items: flex-start;
-  gap: 6px;
-  font-size: 17px;
-  font-weight: 700;
-  line-height: 1.45;
-  color: #1f2329;
-  word-break: break-all;
-  .el-icon {
-    flex-shrink: 0;
-    margin-top: 4px;
-    color: #C3272B;
-  }
-  &:hover {
-    color: #C3272B;
-  }
-}
-.link-host {
-  margin-top: -6px;
-  font-size: 12px;
-  color: #999;
-}
-.summary {
-  font-size: 14px;
-  line-height: 1.6;
-  color: #666;
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-.content {
-  font-size: 15px;
-  line-height: 1.7;
-  color: #333;
-  white-space: pre-wrap;
-  word-break: break-word;
-}
-.text-body {
-  padding: 12px 14px;
-  background: #FFF8E8;
-  border-radius: 12px;
-}
-.share-foot {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 2px;
-  padding-top: 10px;
-  border-top: 1px dashed #f0e6d6;
-}
-.spacer {
-  flex: 1;
-}
-.act {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 5px 10px;
-  border-radius: 999px;
-  font-size: 13px;
-  color: #666;
-  cursor: pointer;
-  transition: background-color 0.2s, color 0.2s;
-  .el-icon {
-    font-size: 16px;
-  }
-  span {
-    line-height: 1;
-  }
-  &:hover:not(:disabled) {
-    background: #FFF3E0;
-    color: #C3272B;
-  }
-  &.active {
-    color: #C3272B;
-    font-weight: 600;
-  }
-  &.muted {
-    font-size: 12px;
-    color: #999;
-  }
-  &.danger:hover {
-    background: #FDECEC;
-    color: #C3272B;
-  }
-  &:disabled {
-    cursor: not-allowed;
-    opacity: 0.6;
-  }
-}
-@media (max-width: 600px) {
-  .share-card {
-    padding: 14px 14px;
-  }
-  .link-title {
-    font-size: 16px;
-  }
-}
-</style>

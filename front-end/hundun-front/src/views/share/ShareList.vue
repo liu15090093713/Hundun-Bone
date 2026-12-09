@@ -4,13 +4,12 @@ import { Refresh } from '@element-plus/icons-vue'
 import ShareCard from '@/views/share/ShareCard.vue'
 
 /**
- * 分享列表：负责分页加载（"加载更多"）与单条状态的就地更新。
+ * 分享列表：按天分段的时间流，负责分页加载（"加载更多"）与单条状态的就地更新。
  * fetcher(page, size) 需返回 Result：data = { list, total, hasMore }
  */
 const props = defineProps({
   fetcher: { type: Function, required: true },
   showAuthor: { type: Boolean, default: true },
-  emptyText: { type: String, default: '还没有分享' },
   pageSize: { type: Number, default: 20 }
 })
 
@@ -25,11 +24,37 @@ const failed = ref(false)
 
 const isEmpty = computed(() => !loading.value && list.value.length === 0)
 
+// 把列表整理成"日期标记 + 条目"交替的结构，供模板按天分段渲染
+const blocks = computed(() => {
+  const out = []
+  let lastDay = ''
+  for (const item of list.value) {
+    const label = dayLabel(item.createdAt)
+    if (label !== lastDay) {
+      out.push({ type: 'day', key: `day-${label}`, label })
+      lastDay = label
+    }
+    out.push({ type: 'entry', key: item.id, item })
+  }
+  return out
+})
+
+function dayLabel(input) {
+  const time = new Date(String(input || '').replace(' ', 'T'))
+  if (Number.isNaN(time.getTime())) return ''
+  const now = new Date()
+  const startOfDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
+  const diffDays = Math.round((startOfDay(now) - startOfDay(time)) / 86400000)
+  if (diffDays <= 0) return '今天'
+  if (diffDays === 1) return '昨天'
+  return `${time.getMonth() + 1} 月 ${time.getDate()} 日`
+}
+
 const load = async (reset = false) => {
   if (loading.value) return
   const nextPage = reset ? 1 : page.value + 1
   loading.value = true
-    failed.value = false
+  failed.value = false
   try {
     const res = await props.fetcher(nextPage, props.pageSize)
     const data = res.data || {}
@@ -68,117 +93,50 @@ const onDeleted = (id) => {
 
 onMounted(reload)
 
-defineExpose({ reload, prepend, list })
+defineExpose({ reload, prepend, list, total })
 </script>
 
 <template>
-  <div class="share-list">
-    <slot name="toolbar" :reload="reload"></slot>
+  <div class="forum-list">
+    <div v-if="list.length > 0" class="forum-feed">
+      <template v-for="block in blocks" :key="block.key">
+        <p v-if="block.type === 'day'" class="forum-day">{{ block.label }}</p>
+        <ShareCard
+          v-else
+          :share="block.item"
+          :show-author="showAuthor"
+          @reaction="onReaction"
+          @deleted="onDeleted"
+          @edit="emit('edit', $event)"
+        />
+      </template>
 
-    <transition-group name="list" tag="div" class="cards">
-      <ShareCard
-        v-for="item in list"
-        :key="item.id"
-        :share="item"
-        :show-author="showAuthor"
-        @reaction="onReaction"
-        @deleted="onDeleted"
-        @edit="emit('edit', $event)"
-      />
-    </transition-group>
+      <div v-if="failed" class="forum-more">
+        <p class="forum-more__end">加载失败</p>
+        <button class="forum-btn forum-btn--ghost" type="button" @click="load(false)">
+          <el-icon><Refresh /></el-icon>重试
+        </button>
+      </div>
+      <div v-else-if="hasMore" class="forum-more">
+        <button class="forum-btn forum-btn--ghost" type="button" :disabled="loading" @click="load(false)">
+          <el-icon v-if="loading"><Refresh /></el-icon>{{ loading ? '加载中' : '加载更多' }}
+        </button>
+      </div>
+      <p v-else class="forum-more forum-more__end">已经到底了，共 {{ total }} 条</p>
+    </div>
 
-    <div v-if="isEmpty" class="empty">
+    <div v-else-if="isEmpty" class="forum-empty">
       <slot name="empty">
-        <p class="empty-text">{{ emptyText }}</p>
+        <p class="forum-empty__title">还没有分享</p>
+        <p class="forum-empty__text">点右上角的"分享链接"，或者直接在上面的输入框里写两句。</p>
       </slot>
     </div>
 
-    <div v-if="failed" class="more">
-      <p class="hint">加载失败</p>
-      <button class="more-btn" type="button" @click="load(list.length === 0)">
+    <div v-else-if="failed" class="forum-more">
+      <p class="forum-more__end">加载失败</p>
+      <button class="forum-btn forum-btn--ghost" type="button" @click="load(true)">
         <el-icon><Refresh /></el-icon>重试
       </button>
     </div>
-    <div v-else-if="hasMore" class="more">
-      <button class="more-btn" type="button" :disabled="loading" @click="load(false)">
-        <el-icon v-if="loading" class="is-loading"><Refresh /></el-icon>
-        {{ loading ? '加载中…' : '加载更多' }}
-      </button>
-    </div>
-    <p v-else-if="list.length > 0" class="hint end">已经到底啦，共 {{ total }} 条</p>
   </div>
 </template>
-
-<style scoped lang="less">
-.share-list {
-  width: 100%;
-}
-.cards {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-.empty {
-  padding: 60px 20px;
-  text-align: center;
-  background: #fff;
-  border-radius: 16px;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.05);
-  .empty-text {
-    font-size: 15px;
-    color: #999;
-  }
-}
-.more {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  padding: 18px 0 6px;
-}
-.more-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 22px;
-  border-radius: 999px;
-  font-size: 14px;
-  color: #C3272B;
-  background: #fff;
-  border: 1px solid #f0d9d9;
-  cursor: pointer;
-  transition: all 0.2s;
-  &:hover:not(:disabled) {
-    background: #C3272B;
-    color: #fff;
-  }
-  &:disabled {
-    cursor: not-allowed;
-    opacity: 0.6;
-  }
-}
-.hint {
-  font-size: 12px;
-  color: #999;
-  &.end {
-    text-align: center;
-    padding: 14px 0 0;
-  }
-}
-.list-enter-active,
-.list-leave-active {
-  transition: all 0.3s ease;
-}
-.list-enter-from,
-.list-leave-to {
-  opacity: 0;
-  transform: translateY(10px);
-}
-.list-leave-active {
-  position: absolute;
-  width: 100%;
-}
-.list-move {
-  transition: transform 0.3s ease;
-}
-</style>
