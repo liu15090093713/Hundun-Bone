@@ -51,38 +51,6 @@ INSERT INTO `feedback` VALUES (17,'Bug反馈','巨大的bug!',2,'luofengwuqi@out
 UNLOCK TABLES;
 
 --
--- Table structure for table `memo`
---
-
-DROP TABLE IF EXISTS `memo`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `memo` (
-  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '备忘ID',
-  `user_id` bigint NOT NULL COMMENT '关联用户ID',
-  `title` varchar(100) NOT NULL COMMENT '备忘标题',
-  `content` text COMMENT '小内容直接存储',
-  `content_path` varchar(255) DEFAULT NULL COMMENT '内容文件路径（大内容时使用）',
-  `main_type` tinyint NOT NULL COMMENT '主类型：1-必须铭记，2-日常规划',
-  `sub_type` tinyint DEFAULT NULL COMMENT '子类型：1-人生警示，2-重要数据（仅main_type=1时有效）',
-  `status` tinyint(1) DEFAULT '1' COMMENT '状态：1-正常，0-删除',
-  `create_time` datetime DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-  `update_time` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
-  PRIMARY KEY (`id`),
-  KEY `idx_user_id` (`user_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='备忘表';
-/*!40101 SET character_set_client = @saved_cs_client */;
-
---
--- Dumping data for table `memo`
---
-
-LOCK TABLES `memo` WRITE;
-/*!40000 ALTER TABLE `memo` DISABLE KEYS */;
-/*!40000 ALTER TABLE `memo` ENABLE KEYS */;
-UNLOCK TABLES;
-
---
 -- Table structure for table `operation_log`
 --
 
