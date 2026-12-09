@@ -75,7 +75,9 @@ services:
       TURNSTILE_ENABLED: ${TURNSTILE_ENABLED:-true}
       TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
       TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
-      # 只有来自 Docker 网段的请求才读取 Cloudflare 传来的访客 IP
+      # 只有来自可信代理（下面的 Docker 网段）的请求，才读取 Cloudflare 传来的访客 IP。
+      # 两个开关都要打开：TRUST_PROXY_HEADERS 是总开关，不开的话所有访客都会被当成同一个 IP，限流会全站共用
+      TRUST_PROXY_HEADERS: "true"
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-127.0.0.1,::1,172.16.0.0/12}
       CORS_ALLOWED_ORIGINS: ${PUBLIC_ORIGIN:-http://localhost:5577,http://127.0.0.1:5577}
     # 不对外发布端口：只允许 web 容器在内部网络访问
