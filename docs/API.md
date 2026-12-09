@@ -1,6 +1,6 @@
 # 接口文档
 
-hundunChat（基于馄饨骨架 Hundun-Bone）后端共 **38 个接口**。本文按模块组织，列出每个接口的方法、路径、所需身份、限流参数与请求 / 响应示例。
+hundunChat（基于馄饨骨架 Hundun-Bone）后端共 **42 个接口**。本文按模块组织，列出每个接口的方法、路径、所需身份、限流参数与请求 / 响应示例。
 
 - **Base URL（直连后端）**：`http://localhost:5757`
 - **Base URL（经前端开发服务器）**：`http://localhost:5577/api` —— Vite 会把 `/api` 前缀去掉再转发
@@ -303,7 +303,7 @@ Authorization: Bearer <token>
 
 ---
 
-## 分享（13）
+## 分享（17）
 
 一条分享有两种类型：`type = 1` 是链接（`url` 必填，`title` / `summary` 可编辑，`content` 是推荐语），`type = 2` 是纯文字（只有 `content`）。分享采用软删除，删除后管理员可恢复。
 
@@ -398,6 +398,52 @@ Authorization: Bearer <token>
 ```json
 { "liked": true, "favorited": false, "likeCount": 4 }
 ```
+
+### `GET /share/{id}/comments`
+
+某条分享下的全部评论。一级评论在前，回复放在它所回复的一级评论的 `replies` 里（只有两层）。
+
+| 项 | 值 |
+| --- | --- |
+| 身份 | 登录 |
+
+```json
+[
+  {
+    "id": 1, "shareId": 10, "userId": 7, "parentId": null,
+    "content": "说得不错", "createdAt": "2026-12-09T10:00:00", "edited": false, "deleted": false,
+    "author": { "id": 7, "username": "alice", "nickname": "Alice" },
+    "replies": [
+      { "id": 2, "parentId": 1, "content": "谢谢", "replyToName": "Alice", "author": { "id": 8, "username": "bob", "nickname": "Bob" }, "replies": [] }
+    ]
+  }
+]
+```
+
+`deleted` 为 `true` 的一级评论表示已被删除、但下面还有回复，前端显示"评论已删除"占位；已删除的回复不会返回。每个对象的 `total` 是这条分享下未删除的评论总数（含回复）。
+
+### `POST /share/{id}/comments`
+
+发表评论。
+
+| 项 | 值 |
+| --- | --- |
+| 身份 | 登录 |
+| 限流 | 60 次 / 3600 秒（按 IP） |
+
+```json
+{ "content": "说得不错" }
+```
+
+`parentId` 不传表示评论分享本身；传某条一级评论的 `id` 表示回复它（不能回复回复，否则返回 `400`）。`content` 必填，最多 500 字。注册不满 10 分钟的账号不能评论。成功返回这条评论，结构同上；回复带有 `replyToName`（被回复人的名字，回复自己时不返回）。
+
+### `PUT /share/{id}/comments/{commentId}`
+
+修改自己的评论，请求体为 `{ "content": "新的内容" }`。不是评论作者返回 `400`。
+
+### `DELETE /share/{id}/comments/{commentId}`
+
+删除评论（软删除）。评论作者本人或管理员可删；分享的作者不能删除别人的评论。一级评论下面还有回复时会保留为占位。
 
 ### `GET /admin/share/deleted`
 
@@ -771,5 +817,9 @@ curl -X DELETE http://localhost:5757/admin/user/64 -H "Authorization: Bearer <to
 | 34 | GET | `/feedback` | 管理员 |
 | 35 | PUT | `/feedback/status` | 管理员 |
 | 36 | DELETE | `/feedback/handled` | 管理员 |
-| 37 | GET | `/admin/share/deleted` | 管理员 |
-| 38 | PUT | `/admin/share/{id}/restore` | 管理员 |
+| 37 | GET | `/share/{id}/comments` | 登录 |
+| 38 | POST | `/share/{id}/comments` | 登录 |
+| 39 | PUT | `/share/{id}/comments/{commentId}` | 登录 |
+| 40 | DELETE | `/share/{id}/comments/{commentId}` | 登录 |
+| 41 | GET | `/admin/share/deleted` | 管理员 |
+| 42 | PUT | `/admin/share/{id}/restore` | 管理员 |

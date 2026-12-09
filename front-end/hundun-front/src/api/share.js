@@ -42,7 +42,7 @@ export const deleteShareAPI = async (id) => {
 }
 
 export const restoreShareAPI = async (id) => {
-  return await request.put(`/share/${id}/restore`)
+  return await request.put(`/admin/share/${id}/restore`)
 }
 
 // ---------- 点赞 / 收藏 ----------
@@ -61,4 +61,24 @@ export const favoriteShareAPI = async (id) => {
 
 export const unfavoriteShareAPI = async (id) => {
   return await request.delete(`/share/${id}/favorite`)
+}
+
+// ---------- 评论（两层：一级评论 + 回复） ----------
+
+// 返回一级评论数组，每条的 replies 是它的回复
+export const getCommentsAPI = async (shareId) => {
+  return await request.get(`/share/${shareId}/comments`)
+}
+
+// parentId 不传表示评论分享本身；传一级评论的 id 表示回复它
+export const publishCommentAPI = async (shareId, content, parentId = null) => {
+  return await request.post(`/share/${shareId}/comments`, { content, parentId })
+}
+
+export const updateCommentAPI = async (shareId, commentId, content) => {
+  return await request.put(`/share/${shareId}/comments/${commentId}`, { content })
+}
+
+export const deleteCommentAPI = async (shareId, commentId) => {
+  return await request.delete(`/share/${shareId}/comments/${commentId}`)
 }

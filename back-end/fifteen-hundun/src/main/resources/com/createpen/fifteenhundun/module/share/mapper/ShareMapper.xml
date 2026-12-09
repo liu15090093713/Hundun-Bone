@@ -12,6 +12,7 @@
         s.content,
         s.status,
         s.like_count      AS likeCount,
+        (SELECT COUNT(*) FROM share_comment c WHERE c.share_id = s.id AND c.status = 1) AS commentCount,
         s.deleted_at      AS deletedAt,
         s.deleted_by      AS deletedBy,
         s.created_at      AS createdAt,

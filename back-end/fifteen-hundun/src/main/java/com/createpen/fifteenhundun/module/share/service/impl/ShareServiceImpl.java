@@ -294,6 +294,7 @@ public class ShareServiceImpl implements ShareService {
         vo.setSummary(row.getSummary());
         vo.setContent(row.getContent());
         vo.setLikeCount(row.getLikeCount());
+        vo.setCommentCount(row.getCommentCount() == null ? 0 : row.getCommentCount());
         vo.setLiked(liked);
         vo.setFavorited(favorited);
         vo.setCreatedAt(row.getCreatedAt());

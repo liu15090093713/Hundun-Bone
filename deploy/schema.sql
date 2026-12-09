@@ -1,5 +1,6 @@
 -- hundunChat 数据库结构（仅表结构，不含任何初始数据）
--- 由 file/hundun.sql（去掉数据）与 file/share.sql 合并生成，供 MySQL 容器首次启动时自动执行。
+-- 由 file/hundun.sql（去掉数据与 DROP 语句）与 file/share.sql 合并生成，供 MySQL 容器首次启动时自动执行。
+-- 全部使用 IF NOT EXISTS：在已有数据的库上重复执行不会删除任何东西。
 
 -- MySQL dump 10.13  Distrib 8.0.41, for Win64 (x86_64)
 --
@@ -22,7 +23,6 @@
 -- Table structure for table `feedback`
 --
 
-DROP TABLE IF EXISTS `feedback`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!50503 SET character_set_client = utf8mb4 */;
 CREATE TABLE `feedback` (
@@ -52,7 +52,6 @@ CREATE TABLE `feedback` (
 -- Table structure for table `operation_log`
 --
 
-DROP TABLE IF EXISTS `operation_log`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!50503 SET character_set_client = utf8mb4 */;
 CREATE TABLE `operation_log` (
@@ -83,7 +82,6 @@ CREATE TABLE `operation_log` (
 -- Table structure for table `users`
 --
 
-DROP TABLE IF EXISTS `users`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!50503 SET character_set_client = utf8mb4 */;
 CREATE TABLE `users` (
@@ -163,3 +161,21 @@ CREATE TABLE IF NOT EXISTS `share_favorite` (
   PRIMARY KEY (`share_id`, `user_id`),
   KEY `idx_user_time` (`user_id`, `created_at`) USING BTREE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='分享收藏';
+
+-- 评论：两层结构。parent_id 为空是一级评论（评论分享本身）；
+-- 不为空是对某条一级评论的回复（回复只能挂在一级评论下，不能回复回复）。
+-- 软删除（status=0）：一级评论被删除但下面还有回复时，保留一行"评论已删除"占位。
+CREATE TABLE IF NOT EXISTS `share_comment` (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '主键ID',
+  `share_id` bigint NOT NULL COMMENT '所属分享ID（share.id）',
+  `user_id` bigint NOT NULL COMMENT '评论人ID（users.id）',
+  `parent_id` bigint DEFAULT NULL COMMENT '被回复的一级评论ID；为空表示一级评论',
+  `reply_to_user_id` bigint DEFAULT NULL COMMENT '被回复人的用户ID（仅回复时有值）',
+  `content` varchar(500) NOT NULL COMMENT '评论内容，最多500字',
+  `status` tinyint NOT NULL DEFAULT '1' COMMENT '1-正常 0-已删除',
+  `created_at` datetime DEFAULT CURRENT_TIMESTAMP COMMENT '评论时间',
+  `updated_at` datetime DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP COMMENT '最后修改时间',
+  PRIMARY KEY (`id`),
+  KEY `idx_share` (`share_id`, `status`, `id`) USING BTREE,
+  KEY `idx_user` (`user_id`, `status`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='分享评论';

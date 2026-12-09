@@ -18,6 +18,9 @@ public class ShareRow {
     private String content;
     private Integer status;
     private Integer likeCount;
+
+    /** 未删除的评论数（含回复） */
+    private Integer commentCount;
     private LocalDateTime deletedAt;
     private Long deletedBy;
     private LocalDateTime createdAt;

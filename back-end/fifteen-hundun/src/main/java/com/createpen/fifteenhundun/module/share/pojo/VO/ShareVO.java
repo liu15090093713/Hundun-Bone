@@ -19,6 +19,9 @@ public class ShareVO {
     private String summary;
     private String content;
     private Integer likeCount;
+
+    /** 未删除的评论数（含回复） */
+    private Integer commentCount;
     /** 当前用户是否已点赞 */
     private Boolean liked;
     /** 当前用户是否已收藏 */

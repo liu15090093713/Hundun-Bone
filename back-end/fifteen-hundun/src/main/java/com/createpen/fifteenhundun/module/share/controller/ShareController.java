@@ -8,12 +8,16 @@ import com.createpen.fifteenhundun.module.share.pojo.VO.PageResult;
 import com.createpen.fifteenhundun.module.share.pojo.VO.ShareReactionVO;
 import com.createpen.fifteenhundun.module.share.pojo.VO.ShareVO;
 import com.createpen.fifteenhundun.module.share.service.LinkPreviewService;
+import com.createpen.fifteenhundun.module.share.service.ShareCommentService;
+import com.createpen.fifteenhundun.module.share.pojo.DTO.ShareCommentDTO;
+import com.createpen.fifteenhundun.module.share.pojo.VO.ShareCommentVO;
 import com.createpen.fifteenhundun.module.share.service.ShareService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
-import lombok.extern.slf4j.Slf4j;
+
+import java.util.List;import lombok.extern.slf4j.Slf4j;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -36,10 +40,13 @@ public class ShareController {
 
     private final ShareService shareService;
     private final LinkPreviewService linkPreviewService;
+    private final ShareCommentService shareCommentService;
 
-    public ShareController(ShareService shareService, LinkPreviewService linkPreviewService) {
+    public ShareController(ShareService shareService, LinkPreviewService linkPreviewService,
+                         ShareCommentService shareCommentService) {
         this.shareService = shareService;
         this.linkPreviewService = linkPreviewService;
+        this.shareCommentService = shareCommentService;
     }
 
     /** 时间流 */
@@ -113,5 +120,35 @@ public class ShareController {
     @DeleteMapping("/{id}/favorite")
     public Result<ShareReactionVO> unfavorite(@PathVariable @Min(1) long id) {
         return Result.success(shareService.toggleFavorite(id, false));
+    }
+
+    // ---------- 评论（两层：一级评论 + 回复） ----------
+
+    /** 某条分享下的全部评论 */
+    @GetMapping("/{id}/comments")
+    public Result<List<ShareCommentVO>> comments(@PathVariable @Min(1) long id) {
+        return Result.success(shareCommentService.list(id));
+    }
+
+    /** 发表评论。每个 IP 每小时最多 60 条（新用户冷静期在 Service 中判断） */
+    @RateLimit(count = 60, time = 3600, key = "comment:publish")
+    @PostMapping("/{id}/comments")
+    public Result<ShareCommentVO> addComment(@PathVariable @Min(1) long id, @Valid @RequestBody ShareCommentDTO dto) {
+        return Result.success(shareCommentService.add(id, dto));
+    }
+
+    /** 修改自己的评论 */
+    @PutMapping("/{id}/comments/{commentId}")
+    public Result<ShareCommentVO> updateComment(@PathVariable @Min(1) long id,
+                                                @PathVariable @Min(1) long commentId,
+                                                @Valid @RequestBody ShareCommentDTO dto) {
+        return Result.success(shareCommentService.update(id, commentId, dto));
+    }
+
+    /** 删除评论：作者本人或管理员 */
+    @DeleteMapping("/{id}/comments/{commentId}")
+    public Result<Void> deleteComment(@PathVariable @Min(1) long id, @PathVariable @Min(1) long commentId) {
+        shareCommentService.delete(id, commentId);
+        return Result.success();
     }
 }

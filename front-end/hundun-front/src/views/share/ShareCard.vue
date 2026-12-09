@@ -1,9 +1,10 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useUserStore } from '@/stores/user.js'
 import { formatShareTime } from '@/utils/shareTime.js'
+import CommentSection from '@/views/share/CommentSection.vue'
 import {
   deleteShareAPI, favoriteShareAPI, likeShareAPI, unfavoriteShareAPI, unlikeShareAPI
 } from '@/api/share.js'
@@ -37,6 +38,11 @@ const host = computed(() => {
 })
 
 const busy = ref(false)
+
+// 评论区默认收起；评论数先取列表里的数字，有增减时在本地更新
+const commentsOpen = ref(false)
+const commentCount = ref(props.share.commentCount || 0)
+watch(() => props.share.commentCount, (value) => { commentCount.value = value || 0 })
 
 const goAuthor = () => {
   if (!props.share.author?.id) return
@@ -154,11 +160,28 @@ const confirmDelete = async () => {
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></svg>
         <span>{{ share.favorited ? '已收藏' : '收藏' }}</span>
       </button>
+      <button
+        class="forum-act"
+        type="button"
+        :aria-expanded="commentsOpen ? 'true' : 'false'"
+        @click="commentsOpen = !commentsOpen"
+      >
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 15a3 3 0 0 1-3 3H8l-4 4V6a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3z"/></svg>
+        <span>{{ commentsOpen ? '收起评论' : '评论' }}</span>
+        <span class="forum-entry__count">{{ commentCount }}</span>
+      </button>
       <span class="spacer"></span>
       <button v-if="canEdit" class="forum-act" type="button" @click="emit('edit', share)">编辑</button>
       <button v-if="canDelete" class="forum-act forum-act--danger" type="button" @click="confirmDelete">
         删除
       </button>
     </div>
+
+    <CommentSection
+      v-if="commentsOpen"
+      v-model:open="commentsOpen"
+      :share-id="share.id"
+      @count-change="commentCount += $event"
+    />
   </article>
 </template>
