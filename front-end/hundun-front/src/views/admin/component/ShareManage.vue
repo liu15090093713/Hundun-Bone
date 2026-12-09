@@ -2,7 +2,6 @@
 import { computed, onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { getDeletedSharesAPI, restoreShareAPI } from '@/api/share.js'
-import { formatShareTime } from '@/utils/shareTime.js'
 
 /**
  * 管理员的分享管理：查看被删除的分享，可恢复
@@ -38,6 +37,15 @@ const loadMore = () => {
 }
 
 const excerpt = (row) => row.title || row.url || (row.content || '').slice(0, 30) || '（无内容）'
+const typeText = (row) => (row.type === 1 ? '链接' : '文字')
+
+// 管理员看删除记录需要确切时间，"3 天前"不够明确
+const formatDateTime = (input) => {
+  const time = new Date(String(input || '').replace(' ', 'T'))
+  if (Number.isNaN(time.getTime())) return ''
+  const pad = (n) => String(n).padStart(2, '0')
+  return `${time.getFullYear()}-${pad(time.getMonth() + 1)}-${pad(time.getDate())} ${pad(time.getHours())}:${pad(time.getMinutes())}`
+}
 
 const restore = async (row) => {
   try {
@@ -81,11 +89,14 @@ onMounted(load)
       <el-table-column label="内容" min-width="260" show-overflow-tooltip>
         <template #default="{ row }">{{ excerpt(row) }}</template>
       </el-table-column>
-      <el-table-column label="作者" min-width="120">
-        <template #default="{ row }">{{ row.author?.nickname || row.author?.username }}</template>
+      <el-table-column label="类型" width="80" align="center">
+        <template #default="{ row }">{{ typeText(row) }}</template>
       </el-table-column>
-      <el-table-column label="删除时间" min-width="150">
-        <template #default="{ row }">{{ formatShareTime(row.deletedAt) }}</template>
+      <el-table-column label="作者" min-width="120">
+        <template #default="{ row }">{{ row.author?.nickname || row.author?.username || '未知' }}</template>
+      </el-table-column>
+      <el-table-column label="删除时间" min-width="160">
+        <template #default="{ row }">{{ formatDateTime(row.deletedAt) }}</template>
       </el-table-column>
       <el-table-column label="操作" width="120" align="center">
         <template #default="{ row }">

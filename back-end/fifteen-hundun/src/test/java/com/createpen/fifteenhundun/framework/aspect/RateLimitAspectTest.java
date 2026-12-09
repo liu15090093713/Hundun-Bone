@@ -97,24 +97,6 @@ class RateLimitAspectTest {
         assertTrue(template.hasKey("ratelimit:login:username-password:ip:1.2.3.4"));
     }
 
-    @Test
-    void sendCodeBlocksByEmailEvenAcrossDifferentIps() throws Throwable {
-        Method method = LoginController.class.getMethod("sendEmailCode", String.class);
-
-        for (int i = 0; i < 3; i++) {
-            assertEquals("OK", call("1.1.1.1", null, method, "victim@example.com"));
-        }
-        //第 4 次同 IP 同邮箱 被拒
-        assertThrows(RateLimitException.class, () -> call("1.1.1.1", null, method, "victim@example.com"));
-
-        //换 IP 攻击同一邮箱 依然被拒(账号维度兜底)
-        assertThrows(RateLimitException.class, () -> call("2.2.2.2", null, method, "victim@example.com"));
-
-        //同 IP 换别的邮箱 不受影响(维度隔离)
-        assertEquals("OK", call("2.2.2.2", null, method, "other@example.com"));
-    }
-
-    @Test
     void windowExpiresAndAllowsRequestsAgain() throws Throwable {
         Method method = ShortWindowTarget.class.getMethod("hit", String.class);
 
@@ -149,17 +131,44 @@ class RateLimitAspectTest {
         }
     }
 
-    @Test
-    void usesFirstIpFromForwardedForHeader() throws Throwable {
-        Method method = LoginController.class.getMethod("loginUsernamePassword", LoginUsernamePasswordRequestDTO.class);
+    // 默认的可信代理是 127.0.0.1 / ::1；只有请求直接来自这些地址时才读取转发头
+    private static final String LOGIN_IP_KEY = "ratelimit:login:username-password:ip:";
+
+    private static Method loginMethod() throws Throwable {
+        return LoginController.class.getMethod("loginUsernamePassword", LoginUsernamePasswordRequestDTO.class);
+    }
+
+    private static LoginUsernamePasswordRequestDTO credentials(String username) {
         LoginUsernamePasswordRequestDTO dto = new LoginUsernamePasswordRequestDTO();
-        dto.setUsername("u");
+        dto.setUsername(username);
         dto.setPassword("password1");
+        return dto;
+    }
 
-        call("127.0.0.1", "9.9.9.9, 10.0.0.1", method, dto);
+    @Test
+    void ignoresForwardedForHeaderWhenRequestDoesNotComeFromTrustedProxy() throws Throwable {
+        // 8.8.8.8 不是可信代理：X-Forwarded-For 可能是客户端自己伪造的，必须忽略
+        call("8.8.8.8", "9.9.9.9", loginMethod(), credentials("u1"));
 
-        assertTrue(template.hasKey("ratelimit:login:username-password:ip:9.9.9.9"),
-                "应取 X-Forwarded-For 链中第一个真实客户端 IP");
+        assertTrue(template.hasKey(LOGIN_IP_KEY + "8.8.8.8"), "应按直连地址限流");
+        assertFalse(template.hasKey(LOGIN_IP_KEY + "9.9.9.9"), "不应采信来路不明的 X-Forwarded-For");
+    }
+
+    @Test
+    void usesRealClientIpBehindTrustedProxy() throws Throwable {
+        // 请求来自本机反代（127.0.0.1），反代在 X-Forwarded-For 末尾追加了自己这一跳
+        call("127.0.0.1", "9.9.9.9, 127.0.0.1", loginMethod(), credentials("u2"));
+
+        assertTrue(template.hasKey(LOGIN_IP_KEY + "9.9.9.9"), "应取到真实客户端 IP");
+    }
+
+    @Test
+    void clientSuppliedPrefixInForwardedForIsIgnored() throws Throwable {
+        // 最左边的 1.2.3.4 是客户端自己写进去的，真实客户端是 9.9.9.9
+        call("127.0.0.1", "1.2.3.4, 9.9.9.9", loginMethod(), credentials("u3"));
+
+        assertTrue(template.hasKey(LOGIN_IP_KEY + "9.9.9.9"), "应取最右侧第一个非可信代理的地址");
+        assertFalse(template.hasKey(LOGIN_IP_KEY + "1.2.3.4"), "不应采信客户端伪造的前缀");
     }
 
     @Test

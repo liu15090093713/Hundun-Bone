@@ -1,11 +1,11 @@
 # 接口文档
 
-馄饨骨架（Hundun-Bone）后端共 **29 个接口**。本文按模块组织，列出每个接口的方法、路径、所需身份、限流参数与请求 / 响应示例。
+hundunChat（基于馄饨骨架 Hundun-Bone）后端共 **38 个接口**。本文按模块组织，列出每个接口的方法、路径、所需身份、限流参数与请求 / 响应示例。
 
 - **Base URL（直连后端）**：`http://localhost:5757`
 - **Base URL（经前端开发服务器）**：`http://localhost:5577/api` —— Vite 会把 `/api` 前缀去掉再转发
 - **无 context-path**，上表中的路径就是完整路径
-- 请求与响应均为 `application/json;charset=UTF-8`，文件上传为 `multipart/form-data`
+- 请求与响应均为 `application/json;charset=UTF-8`
 
 ## 通用约定
 
@@ -60,7 +60,7 @@ Authorization: Bearer <token>
 
 | status | 身份 | 可访问范围 |
 | --- | --- | --- |
-| `1` | 普通用户 | `/user/**`、`/feedback`（提交）、`/files` |
+| `1` | 普通用户 | `/user/**`、`/share/**`、`/feedback`（提交） |
 | `-1` | 普通用户（封禁） | 无，登录即被拒 |
 | `2` | 管理员 | 追加 `/admin/**`、反馈查询与处理 |
 | `-2` | 管理员（封禁） | 无 |
@@ -84,11 +84,11 @@ Authorization: Bearer <token>
 | `404` | 200 | 用户不存在 |
 | `409` | 200 | 用户名 / 邮箱 / 手机号已存在 |
 | `429` | 200 | 触发限流 |
-| `500` | 200 | SQL 异常、OSS 异常、其他未捕获异常 |
+| `500` | 200 | SQL 异常、其他未捕获异常 |
 
 ---
 
-## 认证（6）
+## 认证（3）
 
 ### `POST /user/login/username-password`
 
@@ -146,55 +146,6 @@ Authorization: Bearer <token>
 
 手机号需匹配 `^1[3-9]\d{9}$`。响应结构同上。
 
-### `POST /user/login/email-password`
-
-邮箱 + 密码登录。
-
-| 项 | 值 |
-| --- | --- |
-| 身份 | 公开 |
-| 限流 | 10 次 / 60 秒（IP 与邮箱双维度） |
-
-```json
-{ "email": "demo@example.com", "password": "123456" }
-```
-
-响应结构同上。
-
-### `POST /user/login/email-code/send`
-
-发送 6 位邮箱验证码。
-
-| 项 | 值 |
-| --- | --- |
-| 身份 | 公开 |
-| 限流 | 3 次 / 60 秒（IP 与邮箱双维度） |
-
-```json
-{ "email": "demo@example.com" }
-```
-
-```json
-{ "code": 200, "message": "操作成功", "data": null, "timestamp": "2026-10-30T06:40:00" }
-```
-
-邮箱必须是已注册账号，否则返回 `404`。验证码 6 位纯数字，有效期 **5 分钟**，存于 `user:email:code:{email}`。发送失败返回 `400`（提示授权码或 SMTP 配置问题）。
-
-### `POST /user/login/email-code`
-
-邮箱验证码登录。
-
-| 项 | 值 |
-| --- | --- |
-| 身份 | 公开 |
-| 限流 | 10 次 / 60 秒（IP 与邮箱双维度） |
-
-```json
-{ "email": "demo@example.com", "code": "482913" }
-```
-
-`code` 必须正好 6 位。校验使用恒定时间比较，登录成功后验证码立即失效。响应结构同用户名登录。
-
 ### `POST /user/login/logout`
 
 登出，删除 Redis 中的 `token:{id}` 与 `user:data:{id}`，token 立即失效。
@@ -207,7 +158,7 @@ Authorization: Bearer <token>
 
 ---
 
-## 用户（8）
+## 用户（7）
 
 ### `POST /user/register`
 
@@ -315,11 +266,11 @@ Authorization: Bearer <token>
 `value` 需匹配 `^1[3-9]\d{9}$`。
 
 > [!NOTE]
-> 这个接口只接收 `value` 与 `password` 两个字段，**没有验证码字段**。前端 `UserManage.vue` 会多传一个邮箱验证码，但会在封装层被丢弃——也就是说改手机号目前只校验密码。
+> 这个接口只接收 `value` 与 `password` 两个字段，没有验证码字段。
 
 ### `PUT /user/password`
 
-用邮箱验证码重置密码。
+修改密码，需要提供原密码。
 
 | 项 | 值 |
 | --- | --- |
@@ -327,28 +278,10 @@ Authorization: Bearer <token>
 | 限流 | 5 次 / 60 秒 |
 
 ```json
-{ "code": "482913", "password": "newpass123" }
+{ "oldPassword": "123456", "password": "newpass123" }
 ```
 
-`code` 为发送到**当前账号邮箱**的 6 位验证码，`password` 为新密码（6–20 位）。旧密码不作校验；验证码一次性，成功后即删除。
-
-### `PUT /user/avatar`
-
-上传头像。
-
-| 项 | 值 |
-| --- | --- |
-| 身份 | 登录 |
-| Content-Type | `multipart/form-data` |
-| 字段名 | `file` |
-
-```bash
-curl -X PUT http://localhost:5757/user/avatar \
-  -H "Authorization: Bearer <token>" \
-  -F "file=@avatar.png"
-```
-
-返回 `data: null`，头像地址需再调 `GET /user/info` 获取。仅接受图片（`jpg/jpeg/png/gif/webp/bmp`），单文件不超过 10 MB，且会校验文件魔数。对象名格式 `{username}/avatars/{uuid}.{ext}`，换新图时会删除旧图。
+`oldPassword` 必须与当前密码一致，`password` 为新密码（6–20 位），且不能与原密码相同。原密码错误返回 `401`。忘记密码时由管理员在后台重置。
 
 ### `DELETE /user`
 
@@ -367,6 +300,112 @@ curl -X PUT http://localhost:5757/user/avatar \
 - 超级管理员账号不可被任何人删除。
 
 删除成功后同时吊销被删用户的 token 并清理缓存。
+
+---
+
+## 分享（13）
+
+一条分享有两种类型：`type = 1` 是链接（`url` 必填，`title` / `summary` 可编辑，`content` 是推荐语），`type = 2` 是纯文字（只有 `content`）。分享采用软删除，删除后管理员可恢复。
+
+### `GET /share/feed`
+
+时间流：全部未删除的分享，按发布时间倒序。
+
+| 项 | 值 |
+| --- | --- |
+| 身份 | 登录 |
+| 参数 | `page`（默认 1，最小 1）、`size`（默认 20，1–50） |
+
+```json
+{
+  "code": 200,
+  "message": "操作成功",
+  "data": {
+    "page": 1, "size": 20, "total": 12, "hasMore": false,
+    "list": [
+      {
+        "id": 1, "userId": 7, "type": 1,
+        "url": "https://example.com", "title": "标题", "summary": "简介", "content": "推荐语",
+        "likeCount": 3, "liked": false, "favorited": false,
+        "createdAt": "2026-12-08T21:00:00", "edited": false,
+        "author": { "id": 7, "username": "alice", "nickname": "Alice", "avatarUrl": null }
+      }
+    ]
+  },
+  "timestamp": "2026-12-08T21:05:00"
+}
+```
+
+`liked` / `favorited` 表示**当前登录用户**是否已赞、已收藏。`GET /share/favorites`（我的收藏）与 `GET /share/user/{userId}`（某个用户的分享）参数和返回结构与此相同。
+
+### `GET /share/preview`
+
+链接预览：抓取网页的标题和简介，并提示是否已有人分享过这个网址。
+
+| 项 | 值 |
+| --- | --- |
+| 身份 | 登录 |
+| 限流 | 30 次 / 60 秒 |
+| 参数 | `url`（必填） |
+
+```json
+{ "title": "网页标题", "summary": "网页简介", "existingUsername": "alice" }
+```
+
+只接受 `http` / `https` 开头、且指向公网地址的网址，内网地址会被拒绝（返回 `400`）。抓取总时长不超过 3 秒，超时或对方拒绝访问时 `title` 为 `null`，由用户手动填写。`existingUsername` 为 `null` 表示还没有人分享过。
+
+### `POST /share`
+
+发布分享。
+
+| 项 | 值 |
+| --- | --- |
+| 身份 | 登录 |
+| 限流 | 100 次 / 3600 秒（按 IP） |
+
+```json
+{ "type": 1, "url": "https://example.com", "title": "标题", "summary": "简介", "content": "推荐语" }
+```
+
+| 字段 | 限制 |
+| --- | --- |
+| `type` | 必填，`1`（链接）或 `2`（纯文字） |
+| `url` | `type = 1` 时必填，最多 2048 字，仅 `http` / `https` 的公网地址 |
+| `title` | 可选，最多 300 字 |
+| `summary` | 可选，最多 500 字 |
+| `content` | 必填。`type = 1` 时最多 500 字；`type = 2` 时最多 2000 字 |
+
+注册不满 10 分钟的账号不能发布（返回 `400`）。成功返回新建的分享，结构同时间流中的条目。
+
+### `PUT /share/{id}`
+
+修改自己的分享，请求体与发布相同，`type` 不能更改。不是作者返回 `403`。
+
+### `DELETE /share/{id}`
+
+删除分享（软删除）。作者本人或管理员可删，删除后不再出现在时间流里，管理员可在后台恢复。
+
+### `POST /share/{id}/like`、`DELETE /share/{id}/like`
+
+点赞 / 取消点赞。
+
+### `POST /share/{id}/favorite`、`DELETE /share/{id}/favorite`
+
+收藏 / 取消收藏。收藏是私人的，其他人看不到。
+
+以上四个接口都返回当前状态：
+
+```json
+{ "liked": true, "favorited": false, "likeCount": 4 }
+```
+
+### `GET /admin/share/deleted`
+
+已删除的分享列表（管理员），参数 `page`、`size`，返回结构同时间流，条目额外包含 `deletedAt`。
+
+### `PUT /admin/share/{id}/restore`
+
+恢复一条已删除的分享（管理员）。
 
 ---
 
@@ -631,7 +670,7 @@ curl -X DELETE http://localhost:5757/admin/user/64 -H "Authorization: Bearer <to
 { "code": 200, "message": "操作成功", "data": null, "timestamp": "2026-10-30T06:36:17" }
 ```
 
-`type` 与 `text` 均不可为空，`text` 前端限制 2000 字。提交人信息取自登录态（不接受客户端传入）。落库后异步给所有 `status = 2` 与 `3` 的账号发通知邮件——**邮件发送失败不影响接口返回**。
+`type` 与 `text` 均不可为空，`text` 前端限制 2000 字。提交人信息取自登录态（不接受客户端传入）。
 
 ### `GET /feedback?page=1&size=50`
 
@@ -668,7 +707,7 @@ curl -X DELETE http://localhost:5757/admin/user/64 -H "Authorization: Bearer <to
 
 ### `PUT /feedback/status`
 
-处理反馈并邮件回执提交人。
+处理反馈。
 
 | 项 | 值 |
 | --- | --- |
@@ -692,75 +731,45 @@ curl -X DELETE http://localhost:5757/admin/user/64 -H "Authorization: Bearer <to
 
 ---
 
-## 通用（1）
-
-### `POST /files`
-
-上传文件到阿里云 OSS。
-
-| 项 | 值 |
-| --- | --- |
-| 身份 | 登录 |
-| 限流 | 10 次 / 60 秒 |
-| Content-Type | `multipart/form-data` |
-| 字段名 | `file` |
-
-```bash
-curl -X POST http://localhost:5757/files \
-  -H "Authorization: Bearer <token>" \
-  -F "file=@report.pdf"
-```
-
-```json
-{
-  "code": 200,
-  "message": "操作成功",
-  "data": "http://fifteen-hundun.oss-cn-beijing.aliyuncs.com/demo/files/1f2e3d4c.pdf",
-  "timestamp": "2026-10-30T06:47:00"
-}
-```
-
-| 限制 | 值 |
-| --- | --- |
-| 单文件大小 | ≤ 10 MB（`UPLOAD_MAX_SIZE_BYTES` 可调） |
-| 图片扩展名 | `jpg` `jpeg` `png` `gif` `webp` `bmp` |
-| 文档扩展名 | `pdf` `txt` `md` `doc` `docx` `xls` `xlsx` `ppt` `pptx` |
-| 图片附加校验 | 读取文件头魔数，与扩展名不符即拒绝 |
-
-对象名格式 `{username}/files/{uuid}.{ext}`，接口直接返回可访问的完整 URL。
-
----
-
 ## 附：接口速查表
 
 | # | 方法 | 路径 | 身份 |
 | --- | --- | --- | --- |
 | 1 | POST | `/user/login/username-password` | 公开 |
 | 2 | POST | `/user/login/phone-password` | 公开 |
-| 3 | POST | `/user/login/email-password` | 公开 |
-| 4 | POST | `/user/login/email-code/send` | 公开 |
-| 5 | POST | `/user/login/email-code` | 公开 |
-| 6 | POST | `/user/login/logout` | 登录 |
-| 7 | POST | `/user/register` | 公开 |
-| 8 | GET | `/user/info` | 登录 |
-| 9 | PUT | `/user/nickname` | 登录 |
-| 10 | PUT | `/user/email` | 登录 |
-| 11 | PUT | `/user/phone` | 登录 |
-| 12 | PUT | `/user/password` | 登录 |
-| 13 | PUT | `/user/avatar` | 登录 |
-| 14 | DELETE | `/user` | 登录 |
-| 15 | POST | `/admin` | 超管 |
-| 16 | GET | `/admin/users/count` | 管理员 |
-| 17 | GET | `/admin/invite-code` | 管理员 |
-| 18 | PUT | `/admin/user` | 管理员 |
-| 19 | PUT | `/admin/user/status?username=` | 管理员 |
-| 20 | DELETE | `/admin/user/{id}` | 管理员 |
-| 21 | GET | `/admin/logs` | 管理员 |
-| 22 | POST | `/admin/user/page` | 管理员 |
-| 23 | GET | `/admin/user/info?id=` | 管理员 |
-| 24 | POST | `/user/register/admin` | 公开 |
-| 25 | POST | `/feedback` | 登录 |
-| 26 | GET | `/feedback` | 管理员 |
-| 27 | PUT | `/feedback/status` | 管理员 |
-| 28 | DELETE | `/feedback/handled` | 管理员 |
-| 29 | POST | `/files` | 登录 |
+| 3 | POST | `/user/login/logout` | 登录 |
+| 4 | POST | `/user/register` | 公开 |
+| 5 | GET | `/user/register/captcha-config` | 公开 |
+| 6 | GET | `/user/info` | 登录 |
+| 7 | PUT | `/user/nickname` | 登录 |
+| 8 | PUT | `/user/email` | 登录 |
+| 9 | PUT | `/user/phone` | 登录 |
+| 10 | PUT | `/user/password` | 登录 |
+| 11 | DELETE | `/user` | 登录 |
+| 12 | GET | `/share/feed` | 登录 |
+| 13 | GET | `/share/favorites` | 登录 |
+| 14 | GET | `/share/user/{userId}` | 登录 |
+| 15 | GET | `/share/preview` | 登录 |
+| 16 | POST | `/share` | 登录 |
+| 17 | PUT | `/share/{id}` | 登录 |
+| 18 | DELETE | `/share/{id}` | 登录 |
+| 19 | POST | `/share/{id}/like` | 登录 |
+| 20 | DELETE | `/share/{id}/like` | 登录 |
+| 21 | POST | `/share/{id}/favorite` | 登录 |
+| 22 | DELETE | `/share/{id}/favorite` | 登录 |
+| 23 | POST | `/admin` | 超管 |
+| 24 | GET | `/admin/users/count` | 管理员 |
+| 25 | GET | `/admin/invite-code` | 管理员 |
+| 26 | PUT | `/admin/user` | 管理员 |
+| 27 | PUT | `/admin/user/status?username=` | 管理员 |
+| 28 | DELETE | `/admin/user/{id}` | 管理员 |
+| 29 | GET | `/admin/logs` | 管理员 |
+| 30 | POST | `/admin/user/page` | 管理员 |
+| 31 | GET | `/admin/user/info?id=` | 管理员 |
+| 32 | POST | `/user/register/admin` | 公开 |
+| 33 | POST | `/feedback` | 登录 |
+| 34 | GET | `/feedback` | 管理员 |
+| 35 | PUT | `/feedback/status` | 管理员 |
+| 36 | DELETE | `/feedback/handled` | 管理员 |
+| 37 | GET | `/admin/share/deleted` | 管理员 |
+| 38 | PUT | `/admin/share/{id}/restore` | 管理员 |

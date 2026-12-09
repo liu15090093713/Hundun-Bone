@@ -13,7 +13,7 @@ const props = defineProps({
   pageSize: { type: Number, default: 20 }
 })
 
-const emit = defineEmits(['edit'])
+const emit = defineEmits(['edit', 'reaction'])
 
 const list = ref([])
 const page = ref(0)
@@ -22,7 +22,8 @@ const hasMore = ref(false)
 const loading = ref(false)
 const failed = ref(false)
 
-const isEmpty = computed(() => !loading.value && list.value.length === 0)
+// 加载失败不算「空」：失败时要显示重试，而不是让人误以为还没有内容
+const isEmpty = computed(() => !loading.value && !failed.value && list.value.length === 0)
 
 // 把列表整理成"日期标记 + 条目"交替的结构，供模板按天分段渲染
 const blocks = computed(() => {
@@ -81,9 +82,16 @@ const prepend = (share) => {
 const onReaction = (updated) => {
   const index = list.value.findIndex((item) => item.id === updated.id)
   if (index !== -1) list.value.splice(index, 1, updated)
+  // 同时告诉父组件（收藏页需要知道"取消收藏"发生了）
+  emit('reaction', updated)
 }
 
 const onDeleted = (id) => {
+  remove(id)
+}
+
+/** 从列表里移除一条（删除分享后，或在收藏页取消收藏后） */
+const remove = (id) => {
   const index = list.value.findIndex((item) => item.id === id)
   if (index !== -1) {
     list.value.splice(index, 1)
@@ -93,7 +101,7 @@ const onDeleted = (id) => {
 
 onMounted(reload)
 
-defineExpose({ reload, prepend, list, total })
+defineExpose({ reload, prepend, remove, list, total })
 </script>
 
 <template>
@@ -128,7 +136,7 @@ defineExpose({ reload, prepend, list, total })
     <div v-else-if="isEmpty" class="forum-empty">
       <slot name="empty">
         <p class="forum-empty__title">还没有分享</p>
-        <p class="forum-empty__text">点右上角的"分享链接"，或者直接在上面的输入框里写两句。</p>
+        <p class="forum-empty__text">点「分享链接」，或者直接在上面的输入框里写两句。</p>
       </slot>
     </div>
 
