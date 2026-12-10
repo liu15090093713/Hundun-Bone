@@ -303,7 +303,7 @@ Authorization: Bearer <token>
 
 ---
 
-## 分享（17）
+## 分享（21）
 
 一条分享有两种类型：`type = 1` 是链接（`url` 必填，`title` / `summary` 可编辑，`content` 是推荐语），`type = 2` 是纯文字（只有 `content`）。分享采用软删除，删除后管理员可恢复。
 
@@ -387,7 +387,7 @@ Authorization: Bearer <token>
 
 ### `POST /share/{id}/like`、`DELETE /share/{id}/like`
 
-点赞 / 取消点赞。
+点赞 / 取消点赞。别人点赞时分享作者会收到一条站内通知，取消点赞后通知撤回（见下面的"站内通知"）。
 
 ### `POST /share/{id}/favorite`、`DELETE /share/{id}/favorite`
 
@@ -444,6 +444,60 @@ Authorization: Bearer <token>
 ### `DELETE /share/{id}/comments/{commentId}`
 
 删除评论（软删除）。评论作者本人或管理员可删；分享的作者不能删除别人的评论。一级评论下面还有回复时会保留为占位。
+
+### 站内通知
+
+别人赞了你的分享、评论了你的分享、回复了你的评论时，会产生一条通知。规则：
+
+- 不通知自己的操作；回复只通知被回复的人。
+- 同一个人对同一条分享反复点赞不会重复产生通知；取消点赞后，对应的通知一并撤回。
+- 评论或分享被删除后，与它相关的通知一并撤回。
+- 通知点开才算已读（也可以一次性全部标为已读）。只有站内通知，不发邮件。
+
+#### `GET /share/notifications`
+
+当前用户的通知，新的在前。
+
+| 项 | 值 |
+| --- | --- |
+| 身份 | 登录 |
+| 参数 | `page`（默认 1，最小 1）、`size`（默认 20，1–50） |
+
+```json
+{
+  "code": 200,
+  "message": "操作成功",
+  "data": {
+    "page": 1, "size": 20, "total": 2, "hasMore": false,
+    "list": [
+      {
+        "id": 1, "type": 2, "isRead": false, "createdAt": "2026-12-10T09:30:00",
+        "actor": { "id": 7, "username": "alice", "nickname": "Alice" },
+        "shareId": 10, "shareTitle": "一个好项目", "commentId": 3, "excerpt": "写得不错"
+      }
+    ]
+  }
+}
+```
+
+| 字段 | 说明 |
+| --- | --- |
+| `type` | `1` 点赞、`2` 评论了你的分享、`3` 回复了你的评论 |
+| `actor` | 触发人 |
+| `shareTitle` | 分享的标题：链接分享取标题（没有标题时取网址），纯文字分享取正文开头，最多 40 字 |
+| `commentId` / `excerpt` | 相关评论的 ID 和内容摘要（最多 80 字）；点赞通知没有这两项（为 `null`） |
+
+#### `GET /share/notifications/unread-count`
+
+当前用户的未读数，`data` 是一个数字，例如 `2`。
+
+#### `PUT /share/notifications/{id}/read`
+
+把一条通知标为已读。只能标记自己的通知；`id` 不是自己的时不报错，也没有效果。
+
+#### `PUT /share/notifications/read-all`
+
+把当前用户的通知全部标为已读。
 
 ### `GET /admin/share/deleted`
 
@@ -823,3 +877,7 @@ curl -X DELETE http://localhost:5757/admin/user/64 -H "Authorization: Bearer <to
 | 40 | DELETE | `/share/{id}/comments/{commentId}` | 登录 |
 | 41 | GET | `/admin/share/deleted` | 管理员 |
 | 42 | PUT | `/admin/share/{id}/restore` | 管理员 |
+| 43 | GET | `/share/notifications` | 登录 |
+| 44 | GET | `/share/notifications/unread-count` | 登录 |
+| 45 | PUT | `/share/notifications/{id}/read` | 登录 |
+| 46 | PUT | `/share/notifications/read-all` | 登录 |

@@ -57,3 +57,22 @@ CREATE TABLE IF NOT EXISTS `share_comment` (
   KEY `idx_share` (`share_id`, `status`, `id`) USING BTREE,
   KEY `idx_user` (`user_id`, `status`) USING BTREE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='分享评论';
+
+-- 站内通知：被赞、被评论、被回复。user_id 是接收人，actor_id 是触发人。
+-- 唯一键保证同一个人对同一条内容反复点赞不会重复产生通知；
+-- 点赞通知没有评论，comment_id 固定为 0（唯一键里的列不能为 NULL）。
+CREATE TABLE IF NOT EXISTS `share_notification` (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '主键ID',
+  `user_id` bigint NOT NULL COMMENT '接收人ID（users.id）',
+  `type` tinyint NOT NULL COMMENT '1-点赞 2-评论 3-回复',
+  `actor_id` bigint NOT NULL COMMENT '触发人ID（users.id）',
+  `share_id` bigint NOT NULL COMMENT '所属分享ID（share.id）',
+  `comment_id` bigint NOT NULL DEFAULT '0' COMMENT '相关评论ID（share_comment.id）；点赞通知为 0',
+  `is_read` tinyint NOT NULL DEFAULT '0' COMMENT '1-已读 0-未读',
+  `created_at` datetime DEFAULT CURRENT_TIMESTAMP COMMENT '产生时间',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_source` (`user_id`, `type`, `actor_id`, `share_id`, `comment_id`) USING BTREE,
+  KEY `idx_user_read` (`user_id`, `is_read`, `id`) USING BTREE,
+  KEY `idx_share` (`share_id`) USING BTREE,
+  KEY `idx_comment` (`comment_id`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='分享通知';

@@ -1,6 +1,7 @@
 <script setup>
-import { ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { nextTick, onMounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
 import { CollectionTag, Promotion } from '@element-plus/icons-vue'
 import { useUserStore } from '@/stores/user.js'
 import { getFeedAPI } from '@/api/share.js'
@@ -10,14 +11,32 @@ import ShareComposer from '@/views/share/ShareComposer.vue'
 import SharePublishDialog from '@/views/share/SharePublishDialog.vue'
 
 /**
- * 时间流：登录后的首页。所有分享按发布时间倒序排列
+ * 时间流：登录后的首页。所有分享按发布时间倒序排列。
+ * 带 ?share=ID&comment=ID 进来时（从通知跳转），会定位并标出那条分享，评论类通知还会标出对应的评论。
  */
+const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()
 
 const listRef = ref(null)
 const dialogVisible = ref(false)
 const editingShare = ref(null)
+// 要标出的分享：{ shareId, commentId }
+const focus = ref(null)
+
+onMounted(async () => {
+  const shareId = Number(route.query.share)
+  if (!shareId) return
+  // 那条分享可能不在第一页，需要的话会继续向后加载
+  const found = await listRef.value?.ensureLoaded(shareId)
+  if (!found) {
+    ElMessage.info('没有找到这条分享，它可能已经被删除了')
+    return
+  }
+  focus.value = { shareId, commentId: Number(route.query.comment) || null }
+  await nextTick()
+  document.getElementById(`share-${shareId}`)?.scrollIntoView?.({ block: 'start' })
+})
 
 const openComposeLink = () => {
   editingShare.value = null
@@ -53,6 +72,7 @@ const goMine = () => {
     <ShareList
       ref="listRef"
       :fetcher="getFeedAPI"
+      :focus="focus"
       @edit="openEdit"
     >
       <template #empty>

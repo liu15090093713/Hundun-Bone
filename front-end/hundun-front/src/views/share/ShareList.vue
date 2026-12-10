@@ -6,14 +6,19 @@ import ShareCard from '@/views/share/ShareCard.vue'
 /**
  * 分享列表：按天分段的时间流，负责分页加载（"加载更多"）与单条状态的就地更新。
  * fetcher(page, size) 需返回 Result：data = { list, total, hasMore }
+ * focus（可选）：从通知跳转过来时要标出的分享，{ shareId, commentId }
  */
 const props = defineProps({
   fetcher: { type: Function, required: true },
   showAuthor: { type: Boolean, default: true },
-  pageSize: { type: Number, default: 20 }
+  pageSize: { type: Number, default: 20 },
+  focus: { type: Object, default: null }
 })
 
 const emit = defineEmits(['edit', 'reaction'])
+
+// 为了找到某条分享，最多向后翻这么多页
+const MAX_SEARCH_PAGES = 10
 
 const list = ref([])
 const page = ref(0)
@@ -21,9 +26,12 @@ const total = ref(0)
 const hasMore = ref(false)
 const loading = ref(false)
 const failed = ref(false)
+let inflight = null
 
 // 加载失败不算「空」：失败时要显示重试，而不是让人误以为还没有内容
 const isEmpty = computed(() => !loading.value && !failed.value && list.value.length === 0)
+
+const isTarget = (shareId) => !!props.focus && String(props.focus.shareId) === String(shareId)
 
 // 把列表整理成"日期标记 + 条目"交替的结构，供模板按天分段渲染
 const blocks = computed(() => {
@@ -51,27 +59,44 @@ function dayLabel(input) {
   return `${time.getMonth() + 1} 月 ${time.getDate()} 日`
 }
 
-const load = async (reset = false) => {
-  if (loading.value) return
+const load = (reset = false) => {
+  if (loading.value) return inflight
   const nextPage = reset ? 1 : page.value + 1
   loading.value = true
   failed.value = false
-  try {
-    const res = await props.fetcher(nextPage, props.pageSize)
-    const data = res.data || {}
-    const items = data.list || []
-    list.value = reset ? items : list.value.concat(items)
-    page.value = nextPage
-    total.value = data.total || 0
-    hasMore.value = !!data.hasMore
-  } catch (e) {
-    failed.value = true
-  } finally {
-    loading.value = false
-  }
+  inflight = (async () => {
+    try {
+      const res = await props.fetcher(nextPage, props.pageSize)
+      const data = res.data || {}
+      const items = data.list || []
+      list.value = reset ? items : list.value.concat(items)
+      page.value = nextPage
+      total.value = data.total || 0
+      hasMore.value = !!data.hasMore
+    } catch (e) {
+      failed.value = true
+    } finally {
+      loading.value = false
+    }
+  })()
+  return inflight
 }
 
 const reload = () => load(true)
+
+/**
+ * 保证某条分享已经在列表里（必要时继续向后翻页），返回是否找到。
+ * 从通知跳转过来时用：那条分享可能不在第一页。
+ */
+const ensureLoaded = async (shareId) => {
+  await inflight
+  const found = () => list.value.some((item) => String(item.id) === String(shareId))
+  for (let i = 0; i < MAX_SEARCH_PAGES && !found(); i++) {
+    if (!hasMore.value || failed.value) break
+    await load(false)
+  }
+  return found()
+}
 
 /** 发布成功后插到最前面（时间流按时间倒序） */
 const prepend = (share) => {
@@ -101,7 +126,7 @@ const remove = (id) => {
 
 onMounted(reload)
 
-defineExpose({ reload, prepend, remove, list, total })
+defineExpose({ reload, prepend, remove, list, total, ensureLoaded })
 </script>
 
 <template>
@@ -113,6 +138,7 @@ defineExpose({ reload, prepend, remove, list, total })
           v-else
           :share="block.item"
           :show-author="showAuthor"
+          :focus="isTarget(block.item.id) ? focus : null"
           @reaction="onReaction"
           @deleted="onDeleted"
           @edit="emit('edit', $event)"

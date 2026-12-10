@@ -9,6 +9,7 @@ import com.createpen.fifteenhundun.module.share.pojo.DTO.ShareCommentDTO;
 import com.createpen.fifteenhundun.module.share.pojo.Entity.ShareComment;
 import com.createpen.fifteenhundun.module.share.pojo.VO.ShareCommentRow;
 import com.createpen.fifteenhundun.module.share.pojo.VO.ShareRow;
+import com.createpen.fifteenhundun.module.share.service.ShareNotificationService;
 import com.createpen.fifteenhundun.module.user.mapper.UserMapper;
 import com.createpen.fifteenhundun.module.user.pojo.Entity.User;
 import org.junit.jupiter.api.AfterEach;
@@ -30,7 +31,8 @@ class ShareCommentServiceImplTest {
     private final ShareCommentMapper commentMapper = mock(ShareCommentMapper.class);
     private final ShareMapper shareMapper = mock(ShareMapper.class);
     private final UserMapper userMapper = mock(UserMapper.class);
-    private final ShareCommentServiceImpl service = new ShareCommentServiceImpl(commentMapper, shareMapper, userMapper);
+    private final ShareNotificationService notificationService = mock(ShareNotificationService.class);
+    private final ShareCommentServiceImpl service = new ShareCommentServiceImpl(commentMapper, shareMapper, userMapper, notificationService);
 
     @BeforeEach
     void setUp() {
@@ -146,6 +148,8 @@ class ShareCommentServiceImplTest {
         assertEquals(7L, saved.getUserId());
         assertEquals(100L, saved.getShareId());
         assertEquals(1, saved.getStatus());
+        // 一级评论：接收人是分享作者（1）
+        verify(notificationService).onCommented(any(), eq(1L));
     }
 
     @Test
@@ -162,6 +166,8 @@ class ShareCommentServiceImplTest {
         verify(commentMapper).insert(captor.capture());
         assertEquals(1L, captor.getValue().getParentId());
         assertEquals(2L, captor.getValue().getReplyToUserId());
+        // 回复：接收人是被回复评论的作者（2），不是分享作者
+        verify(notificationService).onCommented(any(), eq(2L));
     }
 
     @Test
@@ -176,6 +182,8 @@ class ShareCommentServiceImplTest {
         ArgumentCaptor<ShareComment> captor = ArgumentCaptor.forClass(ShareComment.class);
         verify(commentMapper).insert(captor.capture());
         assertNull(captor.getValue().getReplyToUserId());
+        // 回复自己的评论：接收人是自己，交给通知服务忽略
+        verify(notificationService).onCommented(any(), eq(7L));
     }
 
     @Test
@@ -243,6 +251,8 @@ class ShareCommentServiceImplTest {
         service.delete(100L, 1L);
 
         verify(commentMapper).softDelete(eq(1L), any());
+        // 删除评论时撤回它产生的通知
+        verify(notificationService).onCommentDeleted(1L);
     }
 
     @Test
@@ -263,6 +273,7 @@ class ShareCommentServiceImplTest {
         when(commentMapper.selectById(1L)).thenReturn(comment(1, null, 7, 0, false));
         service.delete(100L, 1L);
         verify(commentMapper, never()).softDelete(anyLong(), any());
+        verify(notificationService, never()).onCommentDeleted(any());
     }
 
     @Test

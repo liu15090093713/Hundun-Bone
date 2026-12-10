@@ -12,7 +12,9 @@ import {
 const props = defineProps({
   share: { type: Object, required: true },
   // 作者页里不需要重复显示作者信息
-  showAuthor: { type: Boolean, default: true }
+  showAuthor: { type: Boolean, default: true },
+  // 从通知跳转过来时要标出这条分享：{ shareId, commentId }。传入时评论区直接展开
+  focus: { type: Object, default: null }
 })
 
 // reaction：点赞/收藏后的最新状态；deleted：被删除的分享 id；edit：待编辑的分享
@@ -40,7 +42,12 @@ const host = computed(() => {
 const busy = ref(false)
 
 // 评论区默认收起；评论数先取列表里的数字，有增减时在本地更新
-const commentsOpen = ref(false)
+// 从通知跳过来（focus）时例外：直接展开，方便定位到那条评论
+const commentsOpen = ref(!!props.focus)
+// focus 通常是列表加载完才传进来的，所以要盯着它：一旦被指定，就展开评论区
+watch(() => props.focus, (value) => {
+  if (value) commentsOpen.value = true
+})
 const commentCount = ref(props.share.commentCount || 0)
 watch(() => props.share.commentCount, (value) => { commentCount.value = value || 0 })
 
@@ -113,7 +120,11 @@ const confirmDelete = async () => {
 </script>
 
 <template>
-  <article class="forum-entry">
+  <article
+    :id="`share-${share.id}`"
+    class="forum-entry"
+    :class="{ 'forum-entry--target': !!focus }"
+  >
     <div class="forum-entry__meta">
       <button v-if="showAuthor" class="forum-entry__author" type="button" @click="goAuthor">
         {{ authorName }}
@@ -181,6 +192,7 @@ const confirmDelete = async () => {
       v-if="commentsOpen"
       v-model:open="commentsOpen"
       :share-id="share.id"
+      :focus-comment-id="focus?.commentId || null"
       @count-change="commentCount += $event"
     />
   </article>

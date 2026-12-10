@@ -12,6 +12,7 @@ import com.createpen.fifteenhundun.module.share.pojo.VO.ShareCommentRow;
 import com.createpen.fifteenhundun.module.share.pojo.VO.ShareCommentVO;
 import com.createpen.fifteenhundun.module.share.pojo.VO.ShareRow;
 import com.createpen.fifteenhundun.module.share.service.ShareCommentService;
+import com.createpen.fifteenhundun.module.share.service.ShareNotificationService;
 import com.createpen.fifteenhundun.module.user.mapper.UserMapper;
 import com.createpen.fifteenhundun.module.user.pojo.Entity.User;
 import lombok.extern.slf4j.Slf4j;
@@ -37,11 +38,14 @@ public class ShareCommentServiceImpl implements ShareCommentService {
     private final ShareCommentMapper commentMapper;
     private final ShareMapper shareMapper;
     private final UserMapper userMapper;
+    private final ShareNotificationService notificationService;
 
-    public ShareCommentServiceImpl(ShareCommentMapper commentMapper, ShareMapper shareMapper, UserMapper userMapper) {
+    public ShareCommentServiceImpl(ShareCommentMapper commentMapper, ShareMapper shareMapper, UserMapper userMapper,
+                                   ShareNotificationService notificationService) {
         this.commentMapper = commentMapper;
         this.shareMapper = shareMapper;
         this.userMapper = userMapper;
+        this.notificationService = notificationService;
     }
 
     // ---------- 查询 ----------
@@ -91,7 +95,7 @@ public class ShareCommentServiceImpl implements ShareCommentService {
     @Transactional(rollbackFor = Exception.class)
     public ShareCommentVO add(Long shareId, ShareCommentDTO dto) {
         Long userId = currentUserId();
-        requireNormalShare(shareId);
+        ShareRow share = requireNormalShare(shareId);
         User user = requireUser(userId);
         // 与发布分享相同的冷静期，挡住刚注册就刷评论的脚本
         if (ShareServiceImpl.isInCooldown(user, LocalDateTime.now())) {
@@ -109,8 +113,10 @@ public class ShareCommentServiceImpl implements ShareCommentService {
         comment.setUpdatedAt(null);
 
         Long parentId = dto.getParentId();
+        Long parentUserId = null;
         if (parentId != null) {
             ShareCommentRow parent = requireComment(shareId, parentId);
+            parentUserId = parent.getUserId();
             if (parent.getParentId() != null) {
                 throw new ShareException("只能回复一级评论，不能再回复回复");
             }
@@ -124,6 +130,8 @@ public class ShareCommentServiceImpl implements ShareCommentService {
             }
         }
         commentMapper.insert(comment);
+        // 通知：一级评论通知分享作者，回复只通知被回复的人；接收人是评论人自己时由通知服务忽略
+        notificationService.onCommented(comment, parentId != null ? parentUserId : share.getUserId());
         List<ShareCommentVO> tree = list(shareId);
         return find(tree, comment.getId());
     }
@@ -159,6 +167,8 @@ public class ShareCommentServiceImpl implements ShareCommentService {
             requireAdmin(userId);
         }
         commentMapper.softDelete(commentId, LocalDateTime.now());
+        // 评论删除后，它产生的通知一并撤回
+        notificationService.onCommentDeleted(commentId);
     }
 
     // ---------- 内部工具 ----------
@@ -215,7 +225,7 @@ public class ShareCommentServiceImpl implements ShareCommentService {
         return trimmed;
     }
 
-    private void requireNormalShare(Long shareId) {
+    private ShareRow requireNormalShare(Long shareId) {
         if (shareId == null || shareId <= 0) {
             throw new ShareException("分享不存在");
         }
@@ -223,6 +233,7 @@ public class ShareCommentServiceImpl implements ShareCommentService {
         if (row == null || !Objects.equals(row.getStatus(), STATUS_NORMAL)) {
             throw new ShareException("分享不存在或已删除");
         }
+        return row;
     }
 
     /** 评论必须属于这条分享，防止用 A 分享的评论 ID 去操作 B 分享 */

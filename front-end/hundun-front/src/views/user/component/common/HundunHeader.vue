@@ -1,15 +1,38 @@
 <script setup>
 import router from '@/router/index.js'
 import { useUserStore } from '@/stores/user.js'
-import { computed } from 'vue'
+import { useNotificationStore } from '@/stores/notification.js'
+import { computed, onBeforeUnmount, onMounted } from 'vue'
 import defaultAvatar from '@/assets/img/common/user.jpg'
-import { User, SwitchButton } from '@element-plus/icons-vue'
+import { Bell, User, SwitchButton } from '@element-plus/icons-vue'
 import { logout } from '@/utils/login/logout.js'
 import { resolveAvatar } from '@/utils/shareTime.js'
 
 const userStore = useUserStore()
+const notificationStore = useNotificationStore()
 
 const avatarSrc = computed(() => resolveAvatar(userStore.userInfo?.avatarUrl) || defaultAvatar)
+
+// 铃铛上的未读数：进入页面时取一次，之后每分钟刷新一次；切回这个标签页时立即刷新
+const POLL_INTERVAL = 60 * 1000
+let timer = null
+const refreshWhenVisible = () => {
+  if (document.visibilityState === 'visible') notificationStore.refresh()
+}
+onMounted(() => {
+  notificationStore.refresh()
+  timer = setInterval(refreshWhenVisible, POLL_INTERVAL)
+  document.addEventListener('visibilitychange', refreshWhenVisible)
+})
+onBeforeUnmount(() => {
+  clearInterval(timer)
+  document.removeEventListener('visibilitychange', refreshWhenVisible)
+})
+
+const bellLabel = computed(() => {
+  const n = notificationStore.unread
+  return n > 0 ? `${n} 条未读通知` : '通知'
+})
 
 const handleCommand =  async (command) => {
   if (command === 'info') {
@@ -46,7 +69,14 @@ const handleRouter = async (to)=>{
         </li>
       </ul>
     </div>
-    <el-dropdown v-if="userStore.userInfo" @command="handleCommand" trigger="hover">
+    <div class="right">
+      <router-link class="bell" to="/user/notifications" :aria-label="bellLabel" :title="bellLabel">
+        <el-icon><Bell /></el-icon>
+        <span v-if="notificationStore.unread > 0" class="bell-badge">
+          {{ notificationStore.unread > 99 ? '99+' : notificationStore.unread }}
+        </span>
+      </router-link>
+      <el-dropdown v-if="userStore.userInfo" @command="handleCommand" trigger="hover">
       <div class="user-box">
         <img :src="avatarSrc" alt="User">
         <span class="username">{{ userStore.userInfo.nickname||userStore.userInfo.username}}</span>
@@ -68,6 +98,7 @@ const handleRouter = async (to)=>{
         </el-dropdown-menu>
       </template>
     </el-dropdown>
+    </div>
   </div>
 </template>
 
@@ -85,6 +116,47 @@ const handleRouter = async (to)=>{
     z-index: 999;
     border-radius: 0 0 40px 40px;
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+    // 右侧：通知铃铛 + 头像菜单
+    .right{
+      display: flex;
+      align-items: center;
+    }
+    .bell{
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 44px;
+      height: 44px;
+      margin-right: 22px;
+      border-radius: 22px;
+      color: inherit;
+      font-size: 22px;
+      transition: background-color 0.15s, color 0.15s;
+      &:hover{
+        background-color: rgba(195, 39, 43, 0.1);
+        color: #C3272B;
+      }
+    }
+    .bell-badge{
+      position: absolute;
+      top: 1px;
+      right: -2px;
+      min-width: 20px;
+      height: 20px;
+      padding: 0 6px;
+      border-radius: 10px;
+      background-color: #C3272B;
+      color: #FFF9EC;
+      font-size: 12px;
+      line-height: 20px;
+      text-align: center;
+      font-family: "Courier New", Menlo, monospace;
+      // 超过 99 时显示 99+，不让数字撑开铃铛
+      max-width: 44px;
+      overflow: hidden;
+      white-space: nowrap;
+    }
     .logo-box{
       margin:10px 10px 10px 50px;
       height: 60px;
@@ -156,6 +228,56 @@ const handleRouter = async (to)=>{
       }
     }
 
+  }
 
+  // 手机窄屏：顶栏原本按电脑宽度排布，会被挤出屏幕；这里收紧留白
+  @media (max-width: 760px) {
+    .header {
+      .logo-box {
+        margin: 10px 10px 10px 16px;
+
+        img {
+          height: 44px;
+        }
+      }
+
+      .main ul li {
+        margin: 0 10px;
+        font-size: 15px;
+        white-space: nowrap;
+      }
+
+      .bell {
+        margin-right: 8px;
+      }
+
+      .user-box {
+        margin: 10px 16px 10px 0;
+
+        img {
+          height: 44px;
+          border-radius: 22px;
+        }
+
+        .username {
+          font-size: 16px;
+          line-height: 44px;
+        }
+      }
+    }
+  }
+
+  // 更窄的屏幕放不下 Logo 和用户名，隐藏这两个装饰性的元素，保住导航、铃铛和头像
+  @media (max-width: 600px) {
+    .header {
+      .logo-box,
+      .username {
+        display: none;
+      }
+
+      .main ul li {
+        margin: 0 8px;
+      }
+    }
   }
 </style>

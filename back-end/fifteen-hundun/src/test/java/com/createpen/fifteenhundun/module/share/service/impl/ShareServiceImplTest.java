@@ -9,6 +9,7 @@ import com.createpen.fifteenhundun.module.share.pojo.DTO.SharePublishDTO;
 import com.createpen.fifteenhundun.module.share.pojo.Entity.Share;
 import com.createpen.fifteenhundun.module.share.pojo.VO.ShareReactionVO;
 import com.createpen.fifteenhundun.module.share.pojo.VO.ShareRow;
+import com.createpen.fifteenhundun.module.share.service.ShareNotificationService;
 import com.createpen.fifteenhundun.module.share.service.ShareService;
 import com.createpen.fifteenhundun.module.user.mapper.UserMapper;
 import com.createpen.fifteenhundun.module.user.pojo.Entity.User;
@@ -45,7 +46,8 @@ class ShareServiceImplTest {
     private final ShareMapper shareMapper = mock(ShareMapper.class);
     private final ShareReactionMapper reactionMapper = mock(ShareReactionMapper.class);
     private final UserMapper userMapper = mock(UserMapper.class);
-    private final ShareService service = new ShareServiceImpl(shareMapper, reactionMapper, userMapper);
+    private final ShareNotificationService notificationService = mock(ShareNotificationService.class);
+    private final ShareService service = new ShareServiceImpl(shareMapper, reactionMapper, userMapper, notificationService);
 
     @BeforeEach
     void login() {
@@ -207,6 +209,8 @@ class ShareServiceImplTest {
         service.delete(5L);
 
         verify(shareMapper).softDelete(eq(5L), eq(7L), any());
+        // 删除分享时撤回相关通知
+        verify(notificationService).onShareDeleted(5L);
     }
 
     @Test
@@ -248,6 +252,8 @@ class ShareServiceImplTest {
 
         assertTrue(state.liked());
         verify(reactionMapper, never()).changeLikeCount(anyLong(), anyInt());
+        // 重复点赞不会再通知作者一次
+        verify(notificationService, never()).onLiked(any(), any(), any());
     }
 
     @Test
@@ -258,6 +264,19 @@ class ShareServiceImplTest {
         service.toggleLike(5L, true);
 
         verify(reactionMapper).changeLikeCount(5L, 1);
+        // 同时通知分享作者（8）
+        verify(notificationService).onLiked(5L, 8L, 7L);
+    }
+
+    @Test
+    void unlikeWithdrawsTheLikeNotification() {
+        when(shareMapper.selectRowById(5L)).thenReturn(row(5, 8, Share.STATUS_NORMAL));
+        when(reactionMapper.deleteLike(5L, 7L)).thenReturn(1);
+
+        service.toggleLike(5L, false);
+
+        verify(reactionMapper).changeLikeCount(5L, -1);
+        verify(notificationService).onUnliked(5L, 7L);
     }
 
     @Test
@@ -268,6 +287,8 @@ class ShareServiceImplTest {
         service.toggleLike(5L, false);
 
         verify(reactionMapper, never()).changeLikeCount(anyLong(), anyInt());
+        // 从没赞过，也就没有通知可撤回
+        verify(notificationService, never()).onUnliked(any(), any());
     }
 
     @Test

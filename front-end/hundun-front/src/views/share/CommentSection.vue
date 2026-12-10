@@ -14,12 +14,16 @@ import {
  */
 const props = defineProps({
   shareId: { type: Number, required: true },
-  open: { type: Boolean, default: false }
+  open: { type: Boolean, default: false },
+  // 从通知跳转过来时要标出的评论 ID；不需要时为 null
+  focusCommentId: { type: Number, default: null }
 })
 // count-change：评论数发生变化（新增 +1，删除 -1），父组件用它更新"评论 N"按钮
 const emit = defineEmits(['count-change'])
 
 const COMMENT_MAX = 500
+
+const rootRef = ref(null)
 
 const userStore = useUserStore()
 const tree = ref([])
@@ -62,6 +66,11 @@ watch(() => props.open, async (open) => {
   if (tree.value.length === 0 && !failed.value) await load()
   await nextTick()
   textareaRef.value?.focus()
+  // 从通知跳过来时，滚到对应的那条评论
+  if (props.focusCommentId) {
+    const target = rootRef.value?.querySelector?.(`[data-comment-id="${props.focusCommentId}"]`)
+    target?.scrollIntoView?.({ block: 'center' })
+  }
 }, { immediate: true })
 
 const replaceComment = (updated) => {
@@ -172,7 +181,7 @@ const canDelete = (comment) => isMine(comment) || isAdmin.value
 </script>
 
 <template>
-  <section v-if="open" class="forum-comments" aria-label="评论">
+  <section v-if="open" ref="rootRef" class="forum-comments" aria-label="评论">
     <p v-if="loading" class="forum-comments__state">正在加载评论</p>
 
     <div v-else-if="failed" class="forum-comments__state">
@@ -182,7 +191,13 @@ const canDelete = (comment) => isMine(comment) || isAdmin.value
 
     <template v-else>
       <ul v-if="tree.length > 0" class="forum-comment-list">
-        <li v-for="comment in tree" :key="comment.id" class="forum-comment">
+        <li
+          v-for="comment in tree"
+          :key="comment.id"
+          class="forum-comment"
+          :class="{ 'forum-comment--target': comment.id === focusCommentId }"
+          :data-comment-id="comment.id"
+        >
           <div class="forum-comment__meta">
             <span class="forum-comment__author">{{ nameOf(comment.author) }}</span>
             <span class="forum-entry__time">{{ formatShareTime(comment.createdAt) }}</span>
@@ -219,7 +234,13 @@ const canDelete = (comment) => isMine(comment) || isAdmin.value
           </template>
 
           <ul v-if="comment.replies.length > 0" class="forum-comment-list forum-comment-list--replies">
-            <li v-for="reply in comment.replies" :key="reply.id" class="forum-comment">
+            <li
+              v-for="reply in comment.replies"
+              :key="reply.id"
+              class="forum-comment"
+              :class="{ 'forum-comment--target': reply.id === focusCommentId }"
+              :data-comment-id="reply.id"
+            >
               <div class="forum-comment__meta">
                 <span class="forum-comment__author">{{ nameOf(reply.author) }}</span>
                 <span v-if="reply.replyToName" class="forum-comment__to">回复 {{ reply.replyToName }}</span>

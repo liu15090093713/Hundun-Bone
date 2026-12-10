@@ -112,6 +112,43 @@ describe('ShareList', () => {
     expect(wrapper.findAllComponents(ShareCard).map((c) => c.props('share').id)).toEqual([1])
   })
 
+  it('ensureLoaded：目标不在第一页时继续向后加载，直到找到为止', async () => {
+    const fetcher = vi.fn()
+      .mockResolvedValueOnce(page([share(1, at(2026, 12, 9))], 3, true))
+      .mockResolvedValueOnce(page([share(2, at(2026, 12, 8))], 3, true))
+      .mockResolvedValueOnce(page([share(3, at(2026, 12, 7))], 3, false))
+    const wrapper = await mountList(fetcher)
+
+    expect(await wrapper.vm.ensureLoaded(3)).toBe(true)
+    expect(fetcher).toHaveBeenCalledTimes(3)
+    expect(wrapper.findAllComponents(ShareCard)).toHaveLength(3)
+  })
+
+  it('ensureLoaded：目标就在第一页时不再发请求', async () => {
+    const fetcher = vi.fn().mockResolvedValue(page([share(1, at(2026, 12, 9))]))
+    const wrapper = await mountList(fetcher)
+
+    expect(await wrapper.vm.ensureLoaded(1)).toBe(true)
+    expect(fetcher).toHaveBeenCalledTimes(1)
+  })
+
+  it('ensureLoaded：翻到底也没有时返回 false，不再继续请求', async () => {
+    const fetcher = vi.fn().mockResolvedValue(page([share(1, at(2026, 12, 9))]))
+    const wrapper = await mountList(fetcher)
+
+    expect(await wrapper.vm.ensureLoaded(99)).toBe(false)
+    expect(fetcher).toHaveBeenCalledTimes(1)
+  })
+
+  it('focus 只会传给指定的那条分享（从通知跳转过来时标出它）', async () => {
+    const wrapper = await mountList(vi.fn().mockResolvedValue(page([share(1, at(2026, 12, 9)), share(2, at(2026, 12, 9, 9))])))
+    await wrapper.setProps({ focus: { shareId: 2, commentId: 9 } })
+
+    const cards = wrapper.findAllComponents(ShareCard)
+    expect(cards[0].props('focus')).toBeNull()
+    expect(cards[1].props('focus')).toEqual({ shareId: 2, commentId: 9 })
+  })
+
   it('点赞后只替换那一条的状态', async () => {
     const wrapper = await mountList(vi.fn().mockResolvedValue(page([share(1, at(2026, 12, 9, 10)), share(2, at(2026, 12, 9, 9))])))
     wrapper.findAllComponents(ShareCard)[1].vm.$emit('reaction', { ...share(2, ''), liked: true, likeCount: 5 })

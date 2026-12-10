@@ -21,6 +21,8 @@ const router = createRouter({
         { path:'favorites', component:()=>import('@/views/share/Favorites.vue')},
         // 某个用户的分享（我的分享 / TA 的分享共用）
         { path:'shares/:userId', component:()=>import('@/views/share/UserShares.vue')},
+        // 通知：被赞、被评论、被回复
+        { path:'notifications', component:()=>import('@/views/share/Notifications.vue')},
       ]
     },
   ],

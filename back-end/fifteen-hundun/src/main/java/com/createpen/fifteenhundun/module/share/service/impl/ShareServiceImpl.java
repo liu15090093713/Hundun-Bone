@@ -13,6 +13,7 @@ import com.createpen.fifteenhundun.module.share.pojo.VO.ShareReactionVO;
 import com.createpen.fifteenhundun.module.share.pojo.VO.ShareRow;
 import com.createpen.fifteenhundun.module.share.pojo.VO.ShareVO;
 import com.createpen.fifteenhundun.module.share.service.SafeUrl;
+import com.createpen.fifteenhundun.module.share.service.ShareNotificationService;
 import com.createpen.fifteenhundun.module.share.service.ShareService;
 import com.createpen.fifteenhundun.module.user.mapper.UserMapper;
 import com.createpen.fifteenhundun.module.user.pojo.Entity.User;
@@ -53,11 +54,14 @@ public class ShareServiceImpl implements ShareService {
     private final ShareMapper shareMapper;
     private final ShareReactionMapper reactionMapper;
     private final UserMapper userMapper;
+    private final ShareNotificationService notificationService;
 
-    public ShareServiceImpl(ShareMapper shareMapper, ShareReactionMapper reactionMapper, UserMapper userMapper) {
+    public ShareServiceImpl(ShareMapper shareMapper, ShareReactionMapper reactionMapper, UserMapper userMapper,
+                            ShareNotificationService notificationService) {
         this.shareMapper = shareMapper;
         this.reactionMapper = reactionMapper;
         this.userMapper = userMapper;
+        this.notificationService = notificationService;
     }
 
     // ---------- 发布 / 修改 / 删除 ----------
@@ -120,6 +124,8 @@ public class ShareServiceImpl implements ShareService {
             requireAdmin(userId);
         }
         shareMapper.softDelete(id, userId, LocalDateTime.now());
+        // 分享删除后，与它相关的通知一并撤回
+        notificationService.onShareDeleted(id);
     }
 
     @Override
@@ -186,17 +192,21 @@ public class ShareServiceImpl implements ShareService {
     @Transactional(rollbackFor = Exception.class)
     public ShareReactionVO toggleLike(Long id, boolean like) {
         Long userId = currentUserId();
-        requireNormal(id);
+        ShareRow share = requireNormal(id);
         if (like) {
             // INSERT IGNORE 保证幂等：重复点赞不会让计数多加一次
             int inserted = reactionMapper.insertLike(id, userId, LocalDateTime.now());
             if (inserted == 1) {
                 reactionMapper.changeLikeCount(id, 1);
+                // 通知分享作者；作者自己点赞时由通知服务忽略
+                notificationService.onLiked(id, share.getUserId(), userId);
             }
         } else {
             int removed = reactionMapper.deleteLike(id, userId);
             if (removed == 1) {
                 reactionMapper.changeLikeCount(id, -1);
+                // 取消点赞后撤回之前的通知
+                notificationService.onUnliked(id, userId);
             }
         }
         return reactionState(id, userId);
@@ -321,12 +331,13 @@ public class ShareServiceImpl implements ShareService {
         return row;
     }
 
-    /** 点赞、收藏只允许作用于正常状态的分享 */
-    private void requireNormal(Long id) {
+    /** 点赞、收藏只允许作用于正常状态的分享；返回这条分享，调用方需要作者等信息 */
+    private ShareRow requireNormal(Long id) {
         ShareRow row = requireRow(id);
         if (!Objects.equals(row.getStatus(), STATUS_NORMAL)) {
             throw new ShareException("分享不存在或已删除");
         }
+        return row;
     }
 
     private User requireUser(Long userId) {
