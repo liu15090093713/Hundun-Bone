@@ -76,9 +76,9 @@ function serveStatic(req, res, url, root) {
 }
 
 function proxy(req, res, url, upstreamBase) {
-  // /api/xxx -> http://upstream/xxx（去掉 /api 前缀）
+  // /api/xxx -> http://upstream/api/xxx（后端的接口本身就在 /api 下面，保留前缀原样转发）
   const target = new URL(upstreamBase)
-  target.pathname = url.pathname === '/api' ? '/' : url.pathname.slice(4)
+  target.pathname = url.pathname
   target.search = url.search
   const headers = { ...req.headers, host: target.host }
   const upstream = http.request(target, { method: req.method, headers, timeout: 30000 }, (up) => {

@@ -32,7 +32,7 @@
 | --- | --- |
 | 后端 | Java 17、Spring Boot 3、MyBatis、MySQL 8、Redis |
 | 前端 | Vue 3、Element Plus、Vite、pnpm |
-| 部署 | Docker Compose（也可以不用 Docker 直接运行，见 `deploy/native/`） |
+| 部署 | 直接在自己的电脑上运行（见 `local/`）；也可以用 Docker Compose 部署到服务器（可选，见 `deploy/`） |
 
 ## 和原项目的区别
 
@@ -43,7 +43,34 @@
 - 注册增加了 Cloudflare Turnstile 人机验证（需要配置密钥才会开启）
 - 增加了分享功能和相应的接口、限流与操作日志
 
+## 在自己的电脑上运行
+
+论坛只在一台电脑上运行：一个后端程序同时提供网页和接口，打开浏览器就能用。
+
+**准备（只做一次）**
+
+1. 安装 JDK 21、Node 20 及以上、pnpm、MySQL 8
+2. 按[本地开发](#本地开发)的第 1、2 步建好数据库并写好连接配置
+3. 双击 `local/build.bat`，它会构建后端和网页，结果放在 `local/run/`
+
+**日常使用**
+
+1. 双击 `local/start.bat`。它会启动论坛，等程序就绪后自动打开浏览器（地址是 <http://127.0.0.1:5757>）
+2. 要让同一局域网或 Tailscale 里的其他人也能打开，第一次运行时同意添加防火墙规则，然后把启动窗口里显示的本机地址告诉他们（例如 `http://192.168.1.20:5757`）
+3. 关闭任务栏上名为 `hundunChat` 的窗口，论坛就停止了
+
+**更新代码后**：再运行一次 `local/build.bat`，然后重新运行 `local/start.bat`。
+
+说明：
+
+- `local/run/` 里是构建出来的程序、网页和登录密钥，不需要备份，删掉后重新构建即可
+- 登录密钥在第一次启动时自动生成（`local/run/jwt.secret`），重新运行 `build.bat` 不会让它改变，所以大家不用重新登录
+- Redis 不需要另外安装，程序会自己启动一个（占用本机 6379 端口）
+- MySQL 需要保持运行状态
+
 ## 本地开发
+
+开发时前端用 Vite 开发服务器（带热更新），接口请求会转发到后端。
 
 需要 JDK 17 及以上、Maven、Node 20 及以上、pnpm、MySQL 8。不需要另外安装 Redis，本地开发时后端会自己启动一个。
 
@@ -90,9 +117,9 @@ cd front-end/hundun-front && pnpm test
 
 接口说明见 [docs/API.md](docs/API.md)。
 
-## 部署
+## 部署到服务器（可选）
 
-`deploy/` 目录提供了两种方式，都需要你有一个域名，并通过 Cloudflare Tunnel 或其他反向代理转发到本机的 `127.0.0.1:8080`。
+日常使用只需要[在自己的电脑上运行](#在自己的电脑上运行)。如果以后想部署到服务器，`deploy/` 目录提供了两种方式，都需要你有一个域名，并通过 Cloudflare Tunnel 或其他反向代理转发到服务器的 `127.0.0.1:8080`。
 
 | 文件 | 用途 |
 | --- | --- |
@@ -133,9 +160,10 @@ back-end/fifteen-hundun/     Spring Boot 后端
   module/admin/              后台管理
   common/                    配置、常量、工具类、异常处理
 front-end/hundun-front/      Vue 3 前端
-  src/views/share/           论坛页面：时间流、我的分享、我的收藏、发布
+  src/views/share/           论坛页面：时间流、我的分享、我的收藏、通知、发布
   src/views/admin/            后台管理
   src/views/login/           登录与注册
+local/                        在自己电脑上运行：build.bat（构建）、start.bat（启动）
 deploy/                      部署配置与脚本
 design/                      页面设计稿
 docs/API.md                  接口文档

@@ -9,6 +9,8 @@ hundunChat（基于馄饨骨架 Hundun-Bone）后端共 **42 个接口**。本�
 
 ## 通用约定
 
+**地址前缀**：所有接口的实际地址都带 `/api` 前缀，例如时间流是 `GET /api/share/feed`。下文为了简洁省略了前缀。不带 `/api` 的路径都是前端页面，不会到达任何接口。另外有一个不需要登录的探针 `GET /api/ping`，缓存可用时返回 `200`，启动脚本用它判断程序是否就绪。
+
 ### 统一响应体
 
 所有接口（含错误）都返回同一结构：
@@ -881,3 +883,4 @@ curl -X DELETE http://localhost:5757/admin/user/64 -H "Authorization: Bearer <to
 | 44 | GET | `/share/notifications/unread-count` | 登录 |
 | 45 | PUT | `/share/notifications/{id}/read` | 登录 |
 | 46 | PUT | `/share/notifications/read-all` | 登录 |
+| 47 | GET | `/ping` | 公开 |

@@ -22,11 +22,11 @@ export default defineConfig({
   },
   server: {
     port: 5577,
+    // 开发时前端的 /api 请求转给后端。后端的接口本身就在 /api 下面，所以只转发、不改路径
     proxy: {
       '/api': {
         target: 'http://localhost:5757/',
         changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/api/, ''),
       },
     },
   },

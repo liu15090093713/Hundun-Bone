@@ -1,6 +1,7 @@
 package com.createpen.fifteenhundun.framework.interception;
 
 import com.createpen.fifteenhundun.common.constant.status.UserStatusConstant;
+import com.createpen.fifteenhundun.common.config.WebConfig;
 import com.createpen.fifteenhundun.common.response.Result;
 import com.createpen.fifteenhundun.common.context.BaseContext;
 import com.createpen.fifteenhundun.common.util.JwtUtil;
@@ -38,13 +39,15 @@ public class LoginFilter implements Filter {
     private static final List<String> SKIP_URIS = Arrays.asList(
             "/user/login",                        // /user/login 下的所有接口
             "/user/register",                     // 注册接口（含 /user/register/admin）
-            "/user/register/captcha-config"       // 注册页人机验证配置
+            "/user/register/captcha-config",      // 注册页人机验证配置
+            "/ping"                               // 启动完成探针（启动脚本用）
     );
     //对应 SKIP_URIS 中需要限制方法的路径（索引对应
     private static final List<String> SKIP_URIS_METHODS = Arrays.asList(
             "",                   // /user/login/*：允许所有方法
             "POST",               // 注册接口：仅允许 POST
-            "GET"                 // 人机验证配置：仅允许 GET
+            "GET",                // 人机验证配置：仅允许 GET
+            "GET"                 // 启动探针：仅允许 GET
     );
 
     public LoginFilter(RedisTemplate<String, Object> redisTemplate, UserService userService,
@@ -74,6 +77,18 @@ public class LoginFilter implements Filter {
         log.debug("当前请求URI：{}", uri);
         log.debug("当前请求方法：{}", method);
 
+        // ========== 0. 网页和静态文件不经过登录校验 ==========
+        // 所有接口都在 /api 下面；其余路径是前端页面，是否已登录由前端路由守卫判断
+        if (!isApi(uri)) {
+            chain.doFilter(request, response);
+            return;
+        }
+        // 后面的判断都针对去掉 /api 之后的路径（与接口方法上写的路径一致）
+        String path = uri.substring(WebConfig.API_PREFIX.length());
+        if (path.isEmpty()) {
+            path = "/";
+        }
+
         // ========== 1. 放行无需登录的接口（核心修复：加入注册接口） ==========
         // 仅放行浏览器 CORS 预检（带 Origin 的 OPTIONS），其余 OPTIONS 仍需鉴权
         if ("OPTIONS".equalsIgnoreCase(method) && req.getHeader("Origin") != null) {
@@ -81,7 +96,7 @@ public class LoginFilter implements Filter {
             chain.doFilter(request, response);
             return;
         }
-        if (isSkipUrl(uri,method) && !uri.equals("/user/login/logout")) {
+        if (isSkipUrl(path,method) && !path.equals("/user/login/logout")) {
             log.debug("检查到无需登录的请求（登录/注册），直接放行");
             BaseContext.setCurrentUsername("login");
             BaseContext.setCurrentId(0L);
@@ -163,7 +178,7 @@ public class LoginFilter implements Filter {
         }
 
         //防止普通用户越级访问（第一道防线，细粒度角色校验由 @RequireRole 切面完成）
-        if (uri.startsWith("/admin")
+        if (path.startsWith("/admin")
                 && status != UserStatusConstant.STATUS_ADMIN
                 && status != UserStatusConstant.STATUS_SUPER_ADMIN) {
             log.warn("{}发生越级访问!!!",username);
@@ -215,6 +230,11 @@ public class LoginFilter implements Filter {
     @Override
     public void init(FilterConfig config)  {
 //        log.info("初始化登录过滤器");
+    }
+
+    /** 是否是接口请求：以 /api/ 开头。/api 本身不是接口，按网页处理 */
+    static boolean isApi(String uri) {
+        return uri != null && uri.startsWith(WebConfig.API_PREFIX + "/");
     }
 
     //辅助方法 判断是否是已经声明可以跳过的请求

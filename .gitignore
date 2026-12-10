@@ -29,3 +29,6 @@ deploy/native/backups/
 deploy/native/run/
 # WorkBuddy 本地工作数据
 /.workbuddy/
+
+# 本机一键运行的产物（程序、网页、密钥、日志）
+/local/run/

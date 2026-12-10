@@ -63,7 +63,7 @@ test('目录穿越被拒绝', async () => {
   assert.equal(res.status, 403)
 })
 
-test('/api 前缀被去掉后转发，请求头与请求体保留', async () => {
+test('/api 请求保留前缀转发，请求头与请求体保留', async () => {
   const res = await fetch(`${base.url}/api/share?page=2`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.9' },
@@ -72,7 +72,7 @@ test('/api 前缀被去掉后转发，请求头与请求体保留', async () => 
   assert.equal(res.status, 200)
   assert.deepEqual(await res.json(), {
     method: 'POST',
-    url: '/share?page=2',
+    url: '/api/share?page=2',
     cf: '203.0.113.9',
     body: '{"a":1}'
   })
