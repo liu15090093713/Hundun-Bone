@@ -53,25 +53,11 @@ if not defined JWT_SECRET (
     exit /b 1
 )
 
-rem ---- Firewall: asked once. Needed only if other people use this computer's forum ----
-rem start.bat /nofirewall skips this question (for scripts and tests).
+rem ---- Firewall: needed only if other people use this computer's forum ----
+rem firewall.bat looks at the real Windows rule every time and asks only when it is missing.
+rem start.bat /nofirewall skips this step (for scripts and tests).
 if "%~1"=="/nofirewall" goto skipfirewall
-if not exist "run\.firewall-done" (
-    echo.
-    echo Other people can open this forum through this computer's IP address.
-    echo For that, Windows must allow connections to the forum program.
-    choice /c YN /n /m "Allow it now? (Y = yes, a Windows confirmation will appear / N = only this computer) "
-    if not errorlevel 2 (
-        powershell -NoProfile -Command "Start-Process -Verb RunAs -Wait -WindowStyle Hidden netsh -ArgumentList 'advfirewall firewall add rule name=hundunChat dir=in action=allow protocol=TCP localport=%PORT% program=\"%JAVA_EXE%\"'"
-        if errorlevel 1 (
-            echo The rule was not added. You can run start.bat again to retry.
-        ) else (
-            echo> "run\.firewall-done"
-        )
-    ) else (
-        echo> "run\.firewall-done"
-    )
-)
+call "firewall.bat" %PORT%
 :skipfirewall
 
 set "REDIS_EMBEDDED=true"
