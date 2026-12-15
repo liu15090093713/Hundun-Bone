@@ -58,8 +58,9 @@ const handleRouter = async (to)=>{
 
 <template>
   <div class="header" >
-    <div class="logo-box" @click="router.push('/user/feed')">
-      <img src="@/assets/img/common/biglogo.png" alt="Logo">
+    <div class="logo-box" @click="router.push('/user/feed')" role="link" aria-label="拾光，回到时间流">
+      <img src="@/assets/img/common/logo-wolf.png" alt="">
+      <span class="logo-name">拾光</span>
     </div>
     <div class="main">
       <ul>
@@ -158,10 +159,25 @@ const handleRouter = async (to)=>{
       white-space: nowrap;
     }
     .logo-box{
+      display: flex;
+      align-items: center;
+      gap: 10px;
       margin:10px 10px 10px 50px;
       height: 60px;
+      cursor: pointer;
       img{
         height: 60px;
+      }
+      // 名字用网页文字显示，任何尺寸下都清晰；换名字只改这一处
+      .logo-name{
+        font-family: "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+        font-size: 28px;
+        font-weight: 800;
+        letter-spacing: 4px;
+        line-height: 1;
+        color: #1F1C18;
+        white-space: nowrap;
+        user-select: none;
       }
     }
     .user-box{
@@ -235,9 +251,15 @@ const handleRouter = async (to)=>{
     .header {
       .logo-box {
         margin: 10px 10px 10px 16px;
+        gap: 6px;
 
         img {
           height: 44px;
+        }
+
+        .logo-name {
+          font-size: 21px;
+          letter-spacing: 3px;
         }
       }
 

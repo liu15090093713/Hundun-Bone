@@ -1,4 +1,4 @@
-# hundunChat
+# Shiguang (拾光)
 
 A small private forum for teams: share interesting projects, articles and links you come across, and browse what others have shared.
 

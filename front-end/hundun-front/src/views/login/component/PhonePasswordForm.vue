@@ -64,7 +64,8 @@ const changeLoginType = async () => {
 <template>
   <div class="form">
     <div class="logo-box">
-      <img src="../../../assets/img/common/logotext.png" alt="这是logo 按理来说不会显示不出来 哈哈">
+      <img src="../../../assets/img/common/logo-wolf.png" alt="">
+      <span class="logo-name">拾光</span>
     </div>
     <el-form
       :model="form"
@@ -111,13 +112,25 @@ const changeLoginType = async () => {
   box-shadow: 0 8px 25px rgba(0, 0, 0, 0.08);
   width: 460px;
   .logo-box{
-    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
     height: 100px;
     margin-bottom: 25px;
     img{
-      width: 100%;
-      height: 100%;
-      object-fit: contain;
+      height: 100px;
+      width: auto;
+    }
+    /* 名字用网页文字显示（与顶栏一致） */
+    .logo-name{
+      font-family: "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+      font-size: 44px;
+      font-weight: 800;
+      letter-spacing: 6px;
+      line-height: 1;
+      color: #1F1C18;
+      user-select: none;
     }
 
   }
