@@ -68,4 +68,21 @@ export const updatePasswordAPI = async (oldPassword, password) => {
   })
 }
 
+// 上传头像：图片会先被裁剪缩小再保存，返回 { avatarUrl }
+export const uploadAvatarAPI = async (file) => {
+  const form = new FormData()
+  form.append('file', file)
+  // 请求实例默认声明的是 JSON，这里必须改回表单类型；
+  // 浏览器会自动补上分隔符，所以不要自己写 boundary
+  return await request.post('/user/avatar', form, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+    timeout: 30000
+  })
+}
+
+// 恢复默认头像
+export const resetAvatarAPI = async () => {
+  return await request.delete('/user/avatar')
+}
+
 

@@ -160,7 +160,7 @@ Authorization: Bearer <token>
 
 ---
 
-## 用户（7）
+## 用户（10）
 
 ### `POST /user/register`
 
@@ -302,6 +302,37 @@ Authorization: Bearer <token>
 - 超级管理员账号不可被任何人删除。
 
 删除成功后同时吊销被删用户的 token 并清理缓存。
+
+### 头像
+
+头像保存在数据库里（`user_avatar` 表）。上传时服务器会取图片正中间的正方形，缩小成 256×256 的 JPEG。
+
+#### `POST /user/avatar`
+
+上传或替换自己的头像，表单字段名为 `file`。
+
+| 项 | 值 |
+| --- | --- |
+| 身份 | 登录 |
+| 限流 | 20 次 / 3600 秒 |
+| 格式 | JPG、PNG、GIF、BMP、WebP（按文件内容判断，不看后缀名） |
+| 大小 | 不超过 5MB；像素不超过 2500 万 |
+
+```json
+{ "avatarUrl": "/api/avatar/0123456789abcdef0123456789abcdef" }
+```
+
+返回的地址可以直接放进 `img`。每次上传都会生成新地址，旧地址立即失效，所以浏览器不会显示旧图。
+
+#### `DELETE /user/avatar`
+
+恢复默认头像：删除已保存的图片，并把用户资料里的 `avatarUrl` 清空。
+
+#### `GET /avatar/{token}`
+
+取头像图片。**不需要登录**：网页显示图片时带不上登录凭证，所以靠地址里的随机片段保护；片段猜不到，只在换头像时才变。响应带长期缓存头。
+
+片段长度不是 32 位、或找不到对应图片时返回 `404`。
 
 ---
 
@@ -904,3 +935,6 @@ curl -X DELETE http://localhost:5757/admin/user/64 -H "Authorization: Bearer <to
 | 46 | PUT | `/share/notifications/read-all` | 登录 |
 | 47 | GET | `/ping` | 公开 |
 | 48 | GET | `/share/search` | 登录 |
+| 49 | POST | `/user/avatar` | 登录 |
+| 50 | DELETE | `/user/avatar` | 登录 |
+| 51 | GET | `/avatar/{token}` | 公开 |

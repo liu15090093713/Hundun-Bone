@@ -15,8 +15,10 @@ export const formatShareTime = (input) => {
   return `${time.getFullYear()}-${pad(time.getMonth() + 1)}-${pad(time.getDate())}`
 }
 
-// 头像：头像上传已移除，只有完整的 http(s) 地址才会被使用，否则返回 null（由调用方显示默认头像）
+// 头像：只有 http(s) 地址或本站上传的头像（/api/avatar/...）才会被使用，否则返回 null（由调用方显示默认头像）
 export const resolveAvatar = (avatarUrl) => {
   if (!avatarUrl) return null
-  return /^https?:\/\//i.test(avatarUrl) ? avatarUrl : null
+  if (/^https?:\/\//i.test(avatarUrl)) return avatarUrl
+  if (avatarUrl.startsWith('/api/avatar/')) return avatarUrl
+  return null
 }

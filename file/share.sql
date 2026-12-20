@@ -58,6 +58,19 @@ CREATE TABLE IF NOT EXISTS `share_comment` (
   KEY `idx_user` (`user_id`, `status`) USING BTREE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='分享评论';
 
+-- 用户头像：缩小后的图片（256×256 JPEG）直接存进数据库，和账号数据一起备份。
+-- token 是随机地址片段，图片地址 /api/avatar/{token} 不需要登录即可访问，
+-- 靠 token 猜不到来保护；换头像时 token 也会换，浏览器不会拿到旧图。
+CREATE TABLE IF NOT EXISTS `user_avatar` (
+  `user_id` bigint NOT NULL COMMENT '用户ID（users.id），一个用户一张',
+  `token` char(32) NOT NULL COMMENT '随机地址片段（32 位十六进制）',
+  `content_type` varchar(40) NOT NULL DEFAULT 'image/jpeg' COMMENT '图片格式',
+  `data` mediumblob NOT NULL COMMENT '图片内容',
+  `updated_at` datetime DEFAULT CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (`user_id`),
+  UNIQUE KEY `uk_token` (`token`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='用户头像';
+
 -- 站内通知：被赞、被评论、被回复。user_id 是接收人，actor_id 是触发人。
 -- 唯一键保证同一个人对同一条内容反复点赞不会重复产生通知；
 -- 点赞通知没有评论，comment_id 固定为 0（唯一键里的列不能为 NULL）。

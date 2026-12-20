@@ -40,14 +40,16 @@ public class LoginFilter implements Filter {
             "/user/login",                        // /user/login 下的所有接口
             "/user/register",                     // 注册接口（含 /user/register/admin）
             "/user/register/captcha-config",      // 注册页人机验证配置
-            "/ping"                               // 启动完成探针（启动脚本用）
+            "/ping",                              // 启动完成探针（启动脚本用）
+            "/avatar"                             // 头像图片：网页显示图片带不上登录凭证，靠地址里的随机片段保护
     );
     //对应 SKIP_URIS 中需要限制方法的路径（索引对应
     private static final List<String> SKIP_URIS_METHODS = Arrays.asList(
             "",                   // /user/login/*：允许所有方法
             "POST",               // 注册接口：仅允许 POST
             "GET",                // 人机验证配置：仅允许 GET
-            "GET"                 // 启动探针：仅允许 GET
+            "GET",                // 启动探针：仅允许 GET
+            "GET"                 // 头像图片：仅允许 GET
     );
 
     public LoginFilter(RedisTemplate<String, Object> redisTemplate, UserService userService,

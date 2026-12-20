@@ -9,6 +9,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 import java.util.Objects;
 
@@ -125,5 +126,12 @@ public class GlobalExceptionHandler {
     public Result<Void> handleRateLimitException(RateLimitException e) {
         log.warn("接口被限流: {}", e.getMessage());
         return Result.fail(429, e.getMessage());
+    }
+
+    //上传的文件超过服务器允许的大小（在进入业务代码之前就被拦下）
+    @ExceptionHandler
+    public Result<Void> handleMaxUploadSizeExceededException(MaxUploadSizeExceededException e) {
+        log.warn("上传文件过大: {}", e.getMessage());
+        return Result.fail(400, "文件不能超过 5MB");
     }
 }

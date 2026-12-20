@@ -178,6 +178,12 @@
 		<groupId>org.springframework.boot</groupId>
 		<artifactId>spring-boot-starter-cache</artifactId>
 	</dependency>
+<!--		头像支持 WebP：JDK 自带的图片解码只认 JPG/PNG/GIF/BMP，WebP 需要这个插件 -->
+	<dependency>
+		<groupId>com.twelvemonkeys.imageio</groupId>
+		<artifactId>imageio-webp</artifactId>
+		<version>3.12.0</version>
+	</dependency>
 
     </dependencies>
 

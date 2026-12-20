@@ -9,6 +9,11 @@ spring:
     resources:
       # 静态文件由 WebConfig 按网页目录统一注册，这里关闭默认的类路径映射
       add-mappings: false
+  servlet:
+    multipart:
+      # 头像上传：原图最多 5MB（服务层还会再校验一次）
+      max-file-size: 5MB
+      max-request-size: 6MB
   datasource:
     url: ${fifteen-hundun.mysql.url}
     username: ${fifteen-hundun.mysql.username}
