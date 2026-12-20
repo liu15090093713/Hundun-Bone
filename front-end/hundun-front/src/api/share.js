@@ -17,6 +17,11 @@ export const getFavoritesAPI = async (page = 1, size = 20) => {
   return await request.get('/share/favorites', { params: { page, size } })
 }
 
+// 搜索分享：标题、简介、正文、链接，或作者的昵称、用户名。多个关键词用空格分隔
+export const searchSharesAPI = async (keyword, page = 1, size = 20) => {
+  return await request.get('/share/search', { params: { q: keyword, page, size } })
+}
+
 // 已删除的分享（管理员）
 export const getDeletedSharesAPI = async (page = 1, size = 20) => {
   return await request.get('/admin/share/deleted', { params: { page, size } })

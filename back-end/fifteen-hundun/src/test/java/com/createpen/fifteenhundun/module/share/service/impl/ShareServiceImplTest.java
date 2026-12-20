@@ -237,6 +237,46 @@ class ShareServiceImplTest {
         verify(shareMapper).restore(5L);
     }
 
+    // ---------- 搜索 ----------
+
+    @Test
+    void searchSplitsKeywordsAndMarksCurrentUserReactions() {
+        List<String> patterns = List.of("%项目%", "%工具%");
+        when(shareMapper.countSearch(patterns)).thenReturn(1L);
+        when(shareMapper.selectSearchRows(eq(patterns), eq(0), eq(20))).thenReturn(List.of(row(5, 8, Share.STATUS_NORMAL)));
+        when(reactionMapper.selectLikedShareIds(7L, List.of(5L))).thenReturn(List.of(5L));
+        when(reactionMapper.selectFavoriteShareIds(7L, List.of(5L))).thenReturn(List.of());
+
+        var page = service.search("  项目   工具  ", 1, 20);
+
+        assertEquals(1L, page.total());
+        assertEquals(1, page.list().size());
+        assertTrue(page.list().get(0).getLiked());
+        assertFalse(page.list().get(0).getFavorited());
+    }
+
+    @Test
+    void searchEscapesLikeWildcards() {
+        // % 和 _ 如果不转义，输入一个 % 就能匹配所有分享
+        assertEquals(List.of("%100\\%%"), ShareServiceImpl.toLikePatterns("100%"));
+        assertEquals(List.of("%a\\_b%"), ShareServiceImpl.toLikePatterns("a_b"));
+        assertEquals(List.of("%a\\\\b%"), ShareServiceImpl.toLikePatterns("a\\b"));
+    }
+
+    @Test
+    void searchRejectsEmptyKeywordAndCapsTheNumberOfTerms() {
+        assertThrows(ShareException.class, () -> service.search("   ", 1, 20));
+        assertThrows(ShareException.class, () -> service.search(null, 1, 20));
+        assertEquals(List.of("%a%", "%b%", "%c%", "%d%", "%e%"), ShareServiceImpl.toLikePatterns("a b c d e f g"));
+        verify(shareMapper, never()).countSearch(any());
+    }
+
+    @Test
+    void searchRequiresLogin() {
+        BaseContext.clearAll();
+        assertThrows(InsufficientPermissionsException.class, () -> service.search("项目", 1, 20));
+    }
+
     // ---------- 点赞 / 收藏 ----------
 
     @Test

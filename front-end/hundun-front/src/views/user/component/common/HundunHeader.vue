@@ -2,9 +2,9 @@
 import router from '@/router/index.js'
 import { useUserStore } from '@/stores/user.js'
 import { useNotificationStore } from '@/stores/notification.js'
-import { computed, onBeforeUnmount, onMounted } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import defaultAvatar from '@/assets/img/common/user.jpg'
-import { Bell, User, SwitchButton } from '@element-plus/icons-vue'
+import { Bell, Search, User, SwitchButton } from '@element-plus/icons-vue'
 import { logout } from '@/utils/login/logout.js'
 import { resolveAvatar } from '@/utils/shareTime.js'
 
@@ -54,6 +54,15 @@ const handleRouter = async (to)=>{
     await router.push(to)
   }
 }
+
+// 顶栏搜索框：回车或点击搜索后跳到搜索页，结果在搜索页里显示
+const searchText = ref('')
+const submitSearch = () => {
+  const text = searchText.value.trim()
+  if (!text) return
+  searchText.value = ''
+  router.push({ path: '/user/search', query: { q: text } })
+}
 </script>
 
 <template>
@@ -69,8 +78,22 @@ const handleRouter = async (to)=>{
           <span>{{item.name}}</span>
         </li>
       </ul>
+      <form class="search-box" role="search" @submit.prevent="submitSearch">
+        <el-icon aria-hidden="true"><Search /></el-icon>
+        <input
+          v-model="searchText"
+          type="search"
+          maxlength="50"
+          placeholder="搜索分享或作者"
+          aria-label="搜索分享或作者"
+          autocomplete="off"
+        >
+      </form>
     </div>
     <div class="right">
+      <router-link class="bell search-entry" to="/user/search" aria-label="搜索" title="搜索">
+        <el-icon><Search /></el-icon>
+      </router-link>
       <router-link class="bell" to="/user/notifications" :aria-label="bellLabel" :title="bellLabel">
         <el-icon><Bell /></el-icon>
         <span v-if="notificationStore.unread > 0" class="bell-badge">
@@ -138,6 +161,10 @@ const handleRouter = async (to)=>{
         background-color: rgba(195, 39, 43, 0.1);
         color: #C3272B;
       }
+    }
+    // 搜索图标与铃铛样式相同；它只在窄屏显示（窄屏下顶栏放不下搜索框），所以放在 .bell 之后
+    .search-entry{
+      display: none;
     }
     .bell-badge{
       position: absolute;
@@ -209,6 +236,46 @@ const handleRouter = async (to)=>{
       }
     }
     .main{
+      display: flex;
+      align-items: center;
+      // 搜索框：电脑宽度下显示；窄屏改用右侧的搜索图标（见下方媒体查询）
+      .search-box{
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        height: 40px;
+        margin-left: 24px;
+        padding: 0 14px;
+        border: 1px solid #DCD7CC;
+        border-radius: 20px;
+        background-color: #FFFFFF;
+        color: #6E675E;
+        transition: border-color 0.15s, box-shadow 0.15s;
+
+        &:focus-within{
+          border-color: #C3272B;
+          box-shadow: 0 0 0 3px rgba(195, 39, 43, 0.12);
+        }
+
+        .el-icon{
+          font-size: 16px;
+          flex-shrink: 0;
+        }
+
+        input{
+          width: 170px;
+          height: 38px;
+          border: 0;
+          outline: 0;
+          background-color: transparent;
+          color: #1F1C18;
+          font-size: 14px;
+
+          &::placeholder{
+            color: #6E675E;
+          }
+        }
+      }
       ul{
         display: flex;
         flex-direction: row;
@@ -244,6 +311,19 @@ const handleRouter = async (to)=>{
       }
     }
 
+  }
+
+  // 屏幕不够宽时，顶栏放不下搜索框，改用右侧的搜索图标
+  @media (max-width: 1100px) {
+    .header {
+      .main .search-box {
+        display: none;
+      }
+
+      .search-entry {
+        display: flex;
+      }
+    }
   }
 
   // 手机窄屏：顶栏原本按电脑宽度排布，会被挤出屏幕；这里收紧留白

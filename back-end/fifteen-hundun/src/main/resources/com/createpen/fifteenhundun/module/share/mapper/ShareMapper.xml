@@ -125,4 +125,33 @@
             #{item}
         </foreach>
     </select>
+
+    <!-- 搜索：多个关键词之间是"并且"。关键词里的 % 和 _ 由 Service 转义，所以这里要用 ESCAPE -->
+    <sql id="searchWhere">
+        s.status = 1
+        <if test="patterns != null and patterns.size() > 0">
+            <foreach collection="patterns" item="p">
+                AND (s.title   LIKE #{p} ESCAPE '/'
+                  OR s.summary LIKE #{p} ESCAPE '/'
+                  OR s.content LIKE #{p} ESCAPE '/'
+                  OR s.url     LIKE #{p} ESCAPE '/'
+                  OR u.username LIKE #{p} ESCAPE '/'
+                  OR u.nickname LIKE #{p} ESCAPE '/')
+            </foreach>
+        </if>
+    </sql>
+
+    <select id="selectSearchRows" resultType="com.createpen.fifteenhundun.module.share.pojo.VO.ShareRow">
+        <include refid="rowFrom"/>
+        WHERE <include refid="searchWhere"/>
+        ORDER BY s.created_at DESC, s.id DESC
+        LIMIT #{offset}, #{size}
+    </select>
+
+    <select id="countSearch" resultType="long">
+        SELECT COUNT(*)
+        FROM share s
+        JOIN users u ON u.id = s.user_id
+        WHERE <include refid="searchWhere"/>
+    </select>
 </mapper>

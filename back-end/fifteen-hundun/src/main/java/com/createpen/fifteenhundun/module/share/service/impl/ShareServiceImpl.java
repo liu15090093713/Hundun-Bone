@@ -22,6 +22,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
@@ -162,6 +163,16 @@ public class ShareServiceImpl implements ShareService {
     }
 
     @Override
+    public PageResult<ShareVO> search(String keyword, int page, int size) {
+        currentUserId();
+        List<String> patterns = toLikePatterns(keyword);
+        int[] p = normalizePage(page, size);
+        long total = shareMapper.countSearch(patterns);
+        List<ShareVO> list = decorate(shareMapper.selectSearchRows(patterns, offset(p[0], p[1]), p[1]));
+        return new PageResult<>(p[0], p[1], total, hasMore(p[0], p[1], total), list);
+    }
+
+    @Override
     public PageResult<ShareVO> favorites(int page, int size) {
         Long userId = currentUserId();
         int[] p = normalizePage(page, size);
@@ -226,6 +237,44 @@ public class ShareServiceImpl implements ShareService {
     }
 
     // ---------- 内部工具 ----------
+
+    /** 一次搜索最多几个关键词；超过的忽略，避免拼出过长的 SQL */
+    static final int MAX_SEARCH_TERMS = 5;
+    /** 单个关键词的最大长度 */
+    static final int MAX_SEARCH_TERM_LENGTH = 30;
+
+    /**
+     * 把用户输入拆成 LIKE 匹配串：按空白拆分、去掉空项、每个词两侧加 %。
+     * % 和 _ 在 LIKE 里有特殊含义，这里转义成普通字符（SQL 里配合 ESCAPE '/' 使用），
+     * 否则输入一个 % 就能匹配到所有分享
+     */
+    static List<String> toLikePatterns(String keyword) {
+        List<String> terms = new ArrayList<>();
+        if (keyword != null) {
+            for (String raw : keyword.strip().split("\\s+")) {
+                String term = raw.strip();
+                if (term.isEmpty()) {
+                    continue;
+                }
+                if (term.length() > MAX_SEARCH_TERM_LENGTH) {
+                    term = term.substring(0, MAX_SEARCH_TERM_LENGTH);
+                }
+                terms.add("%" + escapeLike(term) + "%");
+                if (terms.size() == MAX_SEARCH_TERMS) {
+                    break;
+                }
+            }
+        }
+        if (terms.isEmpty()) {
+            throw new ShareException("请输入搜索关键词");
+        }
+        return terms;
+    }
+
+    /** 转义 LIKE 的通配符和转义符本身 */
+    static String escapeLike(String text) {
+        return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+    }
 
     /**
      * 按类型填充内容并做跨字段校验

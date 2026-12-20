@@ -65,6 +65,16 @@ public class ShareController {
         return Result.success(shareService.favorites(page, size));
     }
 
+    /** 搜索：标题、简介、正文、链接或作者的昵称、用户名。q 为空返回 400 */
+    @RateLimit(count = 60, time = 60, key = "share:search")
+    @GetMapping("/search")
+    public Result<PageResult<ShareVO>> search(
+            @RequestParam(value = "q", required = false) String q,
+            @RequestParam(defaultValue = "1") @Min(1) int page,
+            @RequestParam(defaultValue = "20") @Min(1) @Max(50) int size) {
+        return Result.success(shareService.search(q, page, size));
+    }
+
     /** 某个用户的分享 */
     @GetMapping("/user/{userId}")
     public Result<PageResult<ShareVO>> byUser(

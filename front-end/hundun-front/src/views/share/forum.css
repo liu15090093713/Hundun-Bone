@@ -657,6 +657,66 @@ button.forum-entry__author:hover {
   }
 }
 
+/* ---------- 搜索页 ---------- */
+.forum-search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.forum-search__box {
+  display: flex;
+  flex: 1 1 260px;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 48px;
+  padding: 0 16px;
+  border: 1px solid var(--forum-line-strong);
+  border-radius: 12px;
+  background: var(--forum-paper);
+  color: var(--forum-ink-3);
+  transition: box-shadow 0.15s, border-color 0.15s;
+}
+
+.forum-search__box:focus-within {
+  border-color: var(--forum-accent);
+  box-shadow: 0 0 0 3px rgba(195, 39, 43, 0.12);
+}
+
+.forum-search__box .el-icon {
+  font-size: 18px;
+  flex-shrink: 0;
+}
+
+.forum-search__box input {
+  flex: 1;
+  min-width: 0;
+  height: 46px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--forum-ink);
+  font: inherit;
+  font-size: 16px;
+}
+
+.forum-search__box input::placeholder {
+  color: var(--forum-ink-3);
+}
+
+.forum-search__box input::-webkit-search-cancel-button {
+  cursor: pointer;
+}
+
+.forum-search__hint {
+  margin: 0 0 28px;
+  font-size: 13px;
+  color: var(--forum-ink-3);
+}
+
 /* ---------- 通知列表：三种通知混在一起，新的在前 ---------- */
 .forum-notice .forum-more,
 .forum-notice .forum-empty {

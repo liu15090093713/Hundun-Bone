@@ -63,4 +63,16 @@ public interface ShareMapper {
 
     /** 批量读取，用于校验点赞/收藏的目标是否存在 */
     List<ShareRow> selectRowsByIds(@Param("ids") List<Long> ids);
+
+    /**
+     * 搜索正常的分享：每个关键词都要在标题、简介、正文、链接或作者的用户名、昵称里出现
+     *
+     * @param patterns 已转义并加上 % 的 LIKE 匹配串，如 %项目%
+     */
+    List<ShareRow> selectSearchRows(@Param("patterns") List<String> patterns,
+                                    @Param("offset") int offset,
+                                    @Param("size") int size);
+
+    /** 搜索结果的总数，条件与 {@link #selectSearchRows} 相同 */
+    long countSearch(@Param("patterns") List<String> patterns);
 }

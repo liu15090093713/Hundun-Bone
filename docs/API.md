@@ -305,7 +305,7 @@ Authorization: Bearer <token>
 
 ---
 
-## 分享（21）
+## 分享（22）
 
 一条分享有两种类型：`type = 1` 是链接（`url` 必填，`title` / `summary` 可编辑，`content` 是推荐语），`type = 2` 是纯文字（只有 `content`）。分享采用软删除，删除后管理员可恢复。
 
@@ -339,6 +339,25 @@ Authorization: Bearer <token>
 ```
 
 `liked` / `favorited` 表示**当前登录用户**是否已赞、已收藏。`GET /share/favorites`（我的收藏）与 `GET /share/user/{userId}`（某个用户的分享）参数和返回结构与此相同。
+
+### `GET /share/search`
+
+搜索分享。关键词出现在分享的标题、简介、正文、链接里，或者作者的昵称、用户名里，这条分享就会被找到。
+
+| 项 | 值 |
+| --- | --- |
+| 身份 | 登录 |
+| 限流 | 60 次 / 60 秒 |
+| 参数 | `q`（关键词）、`page`（默认 1）、`size`（默认 20，1–50） |
+
+```json
+{ "q": "白板 工具" }
+```
+
+- 多个关键词用空格分隔，结果需要**同时包含**它们，最多 5 个
+- 不区分英文大小写；中文按字面匹配，不做分词
+- 只返回未删除的分享，按发布时间倒序，结构与时间流相同
+- `q` 为空或只有空格时返回 `400`
 
 ### `GET /share/preview`
 
@@ -884,3 +903,4 @@ curl -X DELETE http://localhost:5757/admin/user/64 -H "Authorization: Bearer <to
 | 45 | PUT | `/share/notifications/{id}/read` | 登录 |
 | 46 | PUT | `/share/notifications/read-all` | 登录 |
 | 47 | GET | `/ping` | 公开 |
+| 48 | GET | `/share/search` | 登录 |

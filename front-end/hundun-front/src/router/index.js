@@ -23,6 +23,8 @@ const router = createRouter({
         { path:'shares/:userId', component:()=>import('@/views/share/UserShares.vue')},
         // 通知：被赞、被评论、被回复
         { path:'notifications', component:()=>import('@/views/share/Notifications.vue')},
+        // 搜索分享与作者
+        { path:'search', component:()=>import('@/views/share/Search.vue')},
       ]
     },
   ],

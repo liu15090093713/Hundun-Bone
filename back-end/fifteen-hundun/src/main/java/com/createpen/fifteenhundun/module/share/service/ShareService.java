@@ -25,6 +25,12 @@ public interface ShareService {
     /** 某个用户的分享 */
     PageResult<ShareVO> byUser(Long userId, int page, int size);
 
+    /**
+     * 搜索分享：关键词出现在标题、简介、正文、链接里，或者作者的昵称、用户名里。
+     * 多个关键词用空格分隔，需要同时满足
+     */
+    PageResult<ShareVO> search(String keyword, int page, int size);
+
     /** 当前用户的收藏 */
     PageResult<ShareVO> favorites(int page, int size);
 
