@@ -2,7 +2,6 @@
 import { reactive, ref } from 'vue'
 import { loginByUsernameAndPassword } from '@/api/user.js'
 import { useUserStore } from '@/stores/user.js'
-import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { loginRouterPush } from '@/utils/login/loginRouterPush.js'
 import { View, Hide } from '@element-plus/icons-vue'
@@ -28,7 +27,6 @@ const rules = {
 }
 //按钮相关
 const userStore = useUserStore()
-const router = useRouter()
 const formRef = ref(null)
 // 密码显示控制
 const showPassword = ref(false)
@@ -56,42 +54,9 @@ const handleRegister = async () => {
   // 通知父组件切换到注册模式
   emit('changeLoginType', 'register')
 }
-  //TODO: 测试方法 最后要禁用
-  const adminLogin = async ()=>{
-    const res = await loginByUsernameAndPassword('admin', '15hundun')
-    // res.data:token/user
-    //操作 pinia
-    userStore.setToken(res.data.token)
-    userStore.setUserInfo(res.data.user)
-    ElMessage.success(`Ciallo～(∠・ω< )⌒★${userStore.userInfo?.nickname || userStore.userInfo?.username || '不知名的朋友'}`)
-    // 等待状态更新和消息显示
-    await new Promise(resolve => setTimeout(resolve, 1500))
-    //路由跳转
-      await router.push('/admin')
-  }
-  const userLogin = async ()=>{
-    const res = await loginByUsernameAndPassword('user', '15hundun')
-    // res.data:token/user
-    //操作 pinia
-    userStore.setToken(res.data.token)
-    userStore.setUserInfo(res.data.user)
-    ElMessage.success(`Ciallo～(∠・ω< )⌒★${userStore.userInfo?.nickname || userStore.userInfo?.username || '不知名的朋友'}`)
-    // 等待状态更新和消息显示
-    await new Promise(resolve => setTimeout(resolve, 1500))
-    //路由跳转
-    await router.push('/user')
-  }
-
-
 
 </script>
 <template>
-  <div class="test-button">
-    警告 这里只是一个测试按钮 正式上线时要删除<br>
-    <!--    todo:最终上线的删除  -->
-    <el-button @click="adminLogin">管理员登录</el-button>
-    <el-button @click="userLogin">用户登录</el-button>
-  </div>
   <div class="form">
     <div class="logo-box">
       <img src="../../../assets/img/common/logo-wolf.png" alt="">
