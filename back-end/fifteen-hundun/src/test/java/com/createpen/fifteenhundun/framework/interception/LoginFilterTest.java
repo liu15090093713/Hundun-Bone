@@ -167,6 +167,27 @@ class LoginFilterTest {
     }
 
     @Test
+    void shareMediaIsPublicForGetOnly() throws Exception {
+        send("GET", "/api/media/" + "a".repeat(32));
+
+        assertEquals(200, response.getStatus());
+        verify(chain).doFilter(request, response);
+        verifyNoInteractions(jwtUtil, userService);
+    }
+
+    @Test
+    void uploadingOrDeletingMediaStillNeedsLogin() throws Exception {
+        send("POST", "/api/share/media");
+        assertEquals(401, response.getStatus());
+        send("DELETE", "/api/media/" + "a".repeat(32));
+        assertEquals(401, response.getStatus());
+        send("POST", "/api/media/" + "a".repeat(32));
+        assertEquals(401, response.getStatus());
+
+        verifyNoInteractions(chain);
+    }
+
+    @Test
     void isApiOnlyMatchesThePrefixedPaths() {
         assertTrue(LoginFilter.isApi("/api/share/feed"));
         assertTrue(LoginFilter.isApi("/api/admin/logs"));

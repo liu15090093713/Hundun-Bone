@@ -32,3 +32,5 @@ deploy/native/run/
 
 # 本机一键运行的产物（程序、网页、密钥、日志）
 /local/run/
+# 分享媒体上传目录（运行期数据，不提交）
+uploads/

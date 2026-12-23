@@ -7,8 +7,11 @@ import com.createpen.fifteenhundun.module.share.mapper.ShareMapper;
 import com.createpen.fifteenhundun.module.share.mapper.ShareReactionMapper;
 import com.createpen.fifteenhundun.module.share.pojo.DTO.SharePublishDTO;
 import com.createpen.fifteenhundun.module.share.pojo.Entity.Share;
+import com.createpen.fifteenhundun.module.share.pojo.Entity.ShareMedia;
+import com.createpen.fifteenhundun.module.share.pojo.VO.ShareMediaVO;
 import com.createpen.fifteenhundun.module.share.pojo.VO.ShareReactionVO;
 import com.createpen.fifteenhundun.module.share.pojo.VO.ShareRow;
+import com.createpen.fifteenhundun.module.share.service.ShareMediaService;
 import com.createpen.fifteenhundun.module.share.service.ShareNotificationService;
 import com.createpen.fifteenhundun.module.share.service.ShareService;
 import com.createpen.fifteenhundun.module.user.mapper.UserMapper;
@@ -20,6 +23,7 @@ import org.mockito.ArgumentCaptor;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 
 import static com.createpen.fifteenhundun.common.constant.status.UserStatusConstant.STATUS_ADMIN;
 import static com.createpen.fifteenhundun.common.constant.status.UserStatusConstant.STATUS_USER;
@@ -47,7 +51,8 @@ class ShareServiceImplTest {
     private final ShareReactionMapper reactionMapper = mock(ShareReactionMapper.class);
     private final UserMapper userMapper = mock(UserMapper.class);
     private final ShareNotificationService notificationService = mock(ShareNotificationService.class);
-    private final ShareService service = new ShareServiceImpl(shareMapper, reactionMapper, userMapper, notificationService);
+    private final ShareMediaService mediaService = mock(ShareMediaService.class);
+    private final ShareService service = new ShareServiceImpl(shareMapper, reactionMapper, userMapper, notificationService, mediaService);
 
     @BeforeEach
     void login() {
@@ -83,7 +88,28 @@ class ShareServiceImplTest {
     }
 
     private static SharePublishDTO linkDto(String url, String comment) {
-        return new SharePublishDTO(Share.TYPE_LINK, url, null, null, comment);
+        return new SharePublishDTO(Share.TYPE_LINK, url, null, null, comment, null);
+    }
+
+    private static ShareMedia media(long id, long userId, String token, Long shareId, int type) {
+        ShareMedia m = new ShareMedia();
+        m.setId(id);
+        m.setUserId(userId);
+        m.setToken(token);
+        m.setShareId(shareId);
+        m.setType(type);
+        m.setContentType(type == ShareMedia.TYPE_IMAGE ? "image/png" : "video/mp4");
+        m.setFileSize(128L);
+        m.setSortOrder(0);
+        return m;
+    }
+
+    private static ShareMediaVO mediaVO(String token, int type) {
+        ShareMediaVO vo = new ShareMediaVO();
+        vo.setToken(token);
+        vo.setType(type);
+        vo.setUrl("/api/media/" + token);
+        return vo;
     }
 
     // ---------- 冷静期 ----------
@@ -131,9 +157,9 @@ class ShareServiceImplTest {
         }).when(shareMapper).insertShare(any());
 
         assertThrows(ShareException.class,
-                () -> service.publish(new SharePublishDTO(Share.TYPE_TEXT, "https://example.com", "t", "s", "  ")));
+                () -> service.publish(new SharePublishDTO(Share.TYPE_TEXT, "https://example.com", "t", "s", "  ", null)));
 
-        service.publish(new SharePublishDTO(Share.TYPE_TEXT, "https://example.com", "t", "s", "一段纯文字"));
+        service.publish(new SharePublishDTO(Share.TYPE_TEXT, "https://example.com", "t", "s", "一段纯文字", null));
         ArgumentCaptor<Share> captor = ArgumentCaptor.forClass(Share.class);
         verify(shareMapper).insertShare(captor.capture());
         assertNull(captor.getValue().getUrl(), "纯文字分享不应保存链接");
@@ -168,7 +194,7 @@ class ShareServiceImplTest {
         when(userMapper.selectUserById(7L)).thenReturn(user(7, STATUS_USER, LocalDateTime.now().minusDays(1)));
 
         assertThrows(ShareException.class,
-                () -> service.publish(new SharePublishDTO(Share.TYPE_TEXT, null, null, null, "字".repeat(2001))));
+                () -> service.publish(new SharePublishDTO(Share.TYPE_TEXT, null, null, null, "字".repeat(2001), null)));
     }
 
     // ---------- 修改 / 删除权限 ----------
@@ -188,7 +214,7 @@ class ShareServiceImplTest {
         when(shareMapper.selectRowById(5L)).thenReturn(row(5, 7, Share.STATUS_NORMAL));
 
         assertThrows(ShareException.class,
-                () -> service.update(5L, new SharePublishDTO(Share.TYPE_TEXT, null, null, null, "x")));
+                () -> service.update(5L, new SharePublishDTO(Share.TYPE_TEXT, null, null, null, "x", null)));
     }
 
     @Test
@@ -385,5 +411,116 @@ class ShareServiceImplTest {
 
         assertThrows(InsufficientPermissionsException.class, () -> service.feed(1, 20));
         verify(shareMapper, never()).selectRows(anyInt(), isNull(), anyInt(), anyInt());
+    }
+
+    // ---------- 图片 / 视频 ----------
+
+    @Test
+    void textShareWithMediaAllowsEmptyContentAndBindsMedia() {
+        when(userMapper.selectUserById(7L)).thenReturn(user(7, STATUS_USER, LocalDateTime.now().minusDays(1)));
+        ShareMedia img = media(1L, 7L, "a".repeat(32), null, ShareMedia.TYPE_IMAGE);
+        when(mediaService.resolveNewMedia(7L, List.of(img.getToken()))).thenReturn(List.of(img));
+        org.mockito.Mockito.doAnswer(inv -> {
+            ((Share) inv.getArgument(0)).setId(100L);
+            return null;
+        }).when(shareMapper).insertShare(any());
+        when(shareMapper.selectRowById(100L)).thenReturn(row(100, 7, Share.STATUS_NORMAL));
+        when(mediaService.listByShare(100L)).thenReturn(List.of(mediaVO(img.getToken(), ShareMedia.TYPE_IMAGE)));
+
+        var vo = service.publish(new SharePublishDTO(Share.TYPE_TEXT, null, null, null, null, List.of(img.getToken())));
+
+        assertEquals(100L, vo.getId());
+        assertEquals(1, vo.getMedia().size());
+        ArgumentCaptor<Share> captor = ArgumentCaptor.forClass(Share.class);
+        verify(shareMapper).insertShare(captor.capture());
+        assertNull(captor.getValue().getContent());
+        verify(mediaService).bindNew(100L, 7L, List.of(img));
+    }
+
+    @Test
+    void textShareWithoutMediaStillNeedsContent() {
+        when(userMapper.selectUserById(7L)).thenReturn(user(7, STATUS_USER, LocalDateTime.now().minusDays(1)));
+
+        assertThrows(ShareException.class,
+                () -> service.publish(new SharePublishDTO(Share.TYPE_TEXT, null, null, null, null, null)));
+        assertThrows(ShareException.class,
+                () -> service.publish(new SharePublishDTO(Share.TYPE_TEXT, null, null, null, "  ", List.of())));
+        verify(shareMapper, never()).insertShare(any());
+    }
+
+    @Test
+    void linkShareWithMediaStillNeedsComment() {
+        when(userMapper.selectUserById(7L)).thenReturn(user(7, STATUS_USER, LocalDateTime.now().minusDays(1)));
+        ShareMedia img = media(1L, 7L, "b".repeat(32), null, ShareMedia.TYPE_IMAGE);
+        when(mediaService.resolveNewMedia(7L, List.of(img.getToken()))).thenReturn(List.of(img));
+
+        assertThrows(ShareException.class, () -> service.publish(
+                new SharePublishDTO(Share.TYPE_LINK, "https://example.com", null, null, "   ", List.of(img.getToken()))));
+        verify(shareMapper, never()).insertShare(any());
+    }
+
+    @Test
+    void editCanRemoveMediaWhenTextStillExists() {
+        when(userMapper.selectUserById(7L)).thenReturn(user(7, STATUS_USER, LocalDateTime.now().minusDays(1)));
+        ShareRow existing = row(5, 7, Share.STATUS_NORMAL);
+        existing.setType(Share.TYPE_TEXT);
+        when(shareMapper.selectRowById(5L)).thenReturn(existing);
+        when(mediaService.listEntities(5L))
+                .thenReturn(List.of(media(1L, 7L, "c".repeat(32), 5L, ShareMedia.TYPE_IMAGE)));
+        when(mediaService.listByShare(5L)).thenReturn(List.of());
+
+        service.update(5L, new SharePublishDTO(Share.TYPE_TEXT, null, null, null, "只剩文字", List.of()));
+
+        verify(mediaService).sync(5L, 7L, List.of());
+        verify(shareMapper).updateShareContent(any());
+    }
+
+    @Test
+    void removingLastMediaNeedsTextBeforeSync() {
+        when(userMapper.selectUserById(7L)).thenReturn(user(7, STATUS_USER, LocalDateTime.now().minusDays(1)));
+        ShareRow existing = row(5, 7, Share.STATUS_NORMAL);
+        existing.setType(Share.TYPE_TEXT);
+        when(shareMapper.selectRowById(5L)).thenReturn(existing);
+        when(mediaService.listEntities(5L))
+                .thenReturn(List.of(media(1L, 7L, "d".repeat(32), 5L, ShareMedia.TYPE_IMAGE)));
+
+        assertThrows(ShareException.class, () -> service.update(5L,
+                new SharePublishDTO(Share.TYPE_TEXT, null, null, null, "  ", List.of())));
+
+        verify(mediaService, never()).sync(any(), any(), any());
+        verify(shareMapper, never()).updateShareContent(any());
+    }
+
+    @Test
+    void editWithoutMediaTokensKeepsExistingMedia() {
+        when(userMapper.selectUserById(7L)).thenReturn(user(7, STATUS_USER, LocalDateTime.now().minusDays(1)));
+        ShareRow existing = row(5, 7, Share.STATUS_NORMAL);
+        existing.setType(Share.TYPE_TEXT);
+        when(shareMapper.selectRowById(5L)).thenReturn(existing);
+        ShareMedia img = media(1L, 7L, "e".repeat(32), 5L, ShareMedia.TYPE_IMAGE);
+        when(mediaService.listEntities(5L)).thenReturn(List.of(img));
+        when(mediaService.listByShare(5L)).thenReturn(List.of(mediaVO(img.getToken(), ShareMedia.TYPE_IMAGE)));
+
+        var vo = service.update(5L, new SharePublishDTO(Share.TYPE_TEXT, null, null, null, null, null));
+
+        assertEquals(1, vo.getMedia().size());
+        verify(mediaService).sync(5L, 7L, null);
+    }
+
+    @Test
+    void feedAttachesMediaByShare() {
+        when(shareMapper.countByStatus(1, null)).thenReturn(2L);
+        ShareRow a = row(1, 8, Share.STATUS_NORMAL);
+        ShareRow b = row(2, 9, Share.STATUS_NORMAL);
+        when(shareMapper.selectRows(1, null, 0, 20)).thenReturn(List.of(a, b));
+        when(reactionMapper.selectLikedShareIds(7L, List.of(1L, 2L))).thenReturn(List.of());
+        when(reactionMapper.selectFavoriteShareIds(7L, List.of(1L, 2L))).thenReturn(List.of());
+        when(mediaService.mapByShares(List.of(1L, 2L)))
+                .thenReturn(Map.of(1L, List.of(mediaVO("f".repeat(32), ShareMedia.TYPE_IMAGE))));
+
+        var page = service.feed(1, 20);
+
+        assertEquals(1, page.list().get(0).getMedia().size());
+        assertTrue(page.list().get(1).getMedia().isEmpty());
     }
 }

@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useUserStore } from '@/stores/user.js'
@@ -40,6 +40,50 @@ const host = computed(() => {
 })
 
 const busy = ref(false)
+
+// 图片 / 视频。旧分享没有 media 字段，按空列表处理
+const mediaList = computed(() => (Array.isArray(props.share.media) ? props.share.media : []))
+const images = computed(() => mediaList.value.filter((m) => Number(m.type) === 1))
+const video = computed(() => mediaList.value.find((m) => Number(m.type) === 2) || null)
+
+// 大图预览：点击图片打开，支持左右切换，ESC 或点遮罩关闭
+const viewerOpen = ref(false)
+const viewerIndex = ref(0)
+const viewerImage = computed(() => images.value[viewerIndex.value] || null)
+const openViewer = (index) => {
+  if (!images.value.length) return
+  viewerIndex.value = Math.min(Math.max(index, 0), images.value.length - 1)
+  viewerOpen.value = true
+}
+const closeViewer = () => {
+  viewerOpen.value = false
+}
+const stepViewer = (delta) => {
+  const total = images.value.length
+  if (total <= 1) return
+  viewerIndex.value = (viewerIndex.value + delta + total) % total
+}
+const onViewerKeydown = (event) => {
+  if (!viewerOpen.value) return
+  if (event.key === 'Escape') closeViewer()
+  else if (event.key === 'ArrowLeft') stepViewer(-1)
+  else if (event.key === 'ArrowRight') stepViewer(1)
+}
+watch(viewerOpen, (open) => {
+  if (typeof document === 'undefined') return
+  if (open) document.addEventListener('keydown', onViewerKeydown)
+  else document.removeEventListener('keydown', onViewerKeydown)
+})
+watch(images, (list) => {
+  if (!list.length) {
+    viewerOpen.value = false
+  } else if (viewerIndex.value >= list.length) {
+    viewerIndex.value = list.length - 1
+  }
+})
+onBeforeUnmount(() => {
+  if (typeof document !== 'undefined') document.removeEventListener('keydown', onViewerKeydown)
+})
 
 // 评论区默认收起；评论数先取列表里的数字，有增减时在本地更新
 // 从通知跳过来（focus）时例外：直接展开，方便定位到那条评论
@@ -147,7 +191,29 @@ const confirmDelete = async () => {
       <p v-if="share.content" class="forum-entry__text">{{ share.content }}</p>
     </template>
 
-    <p v-else class="forum-entry__text">{{ share.content }}</p>
+    <p v-else-if="share.content" class="forum-entry__text">{{ share.content }}</p>
+
+    <div
+      v-if="images.length"
+      class="forum-media"
+      :class="{ 'forum-media--single': images.length === 1 }"
+      :style="{ '--media-cols': String(Math.min(images.length, 3)) }"
+    >
+      <button
+        v-for="(item, index) in images"
+        :key="item.token"
+        class="forum-media__item"
+        type="button"
+        :aria-label="`查看第 ${index + 1} 张图片，共 ${images.length} 张`"
+        @click="openViewer(index)"
+      >
+        <img :src="item.url" :alt="`分享图片 ${index + 1}`" loading="lazy" />
+      </button>
+    </div>
+
+    <div v-else-if="video" class="forum-media forum-media--video">
+      <video :src="video.url" controls preload="metadata" playsinline></video>
+    </div>
 
     <div class="forum-entry__actions">
       <button
@@ -195,5 +261,32 @@ const confirmDelete = async () => {
       :focus-comment-id="focus?.commentId || null"
       @count-change="commentCount += $event"
     />
+
+    <div
+      v-if="viewerOpen && viewerImage"
+      class="forum-viewer"
+      role="dialog"
+      aria-modal="true"
+      aria-label="图片预览"
+      @click.self="closeViewer"
+    >
+      <button class="forum-viewer__close" type="button" aria-label="关闭预览" @click="closeViewer">×</button>
+      <button
+        v-if="images.length > 1"
+        class="forum-viewer__nav forum-viewer__nav--prev"
+        type="button"
+        aria-label="上一张"
+        @click="stepViewer(-1)"
+      >‹</button>
+      <img class="forum-viewer__image" :src="viewerImage.url" :alt="`分享图片 ${viewerIndex + 1}`" />
+      <button
+        v-if="images.length > 1"
+        class="forum-viewer__nav forum-viewer__nav--next"
+        type="button"
+        aria-label="下一张"
+        @click="stepViewer(1)"
+      >›</button>
+      <span v-if="images.length > 1" class="forum-viewer__count">{{ viewerIndex + 1 }} / {{ images.length }}</span>
+    </div>
   </article>
 </template>

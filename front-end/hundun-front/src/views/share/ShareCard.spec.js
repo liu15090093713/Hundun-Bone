@@ -22,6 +22,11 @@ const link = (extra = {}) => ({
   likeCount: 2, liked: false, favorited: false, createdAt: '2026-12-09 10:00:00',
   author: { id: 2, username: 'alice', nickname: 'Alice' }, ...extra
 })
+const image = (token, extra = {}) => ({ token, url: `/api/media/${token}`, type: 1, ...extra })
+const videoMedia = (token) => ({ token, url: `/api/media/${token}`, type: 2 })
+const textShare = (extra = {}) => ({
+  id: 3, userId: 2, type: 2, content: '', likeCount: 0, createdAt: '2026-12-09 10:00:00', ...extra
+})
 const mountCard = async (share, isAdmin = false) => {
   store.userInfo = { id: 1, status: isAdmin ? 2 : 1 }
   const wrapper = mount(ShareCard, { props: { share }, global: { stubs } })
@@ -142,5 +147,81 @@ describe('ShareCard', () => {
     expect(pressed.slice(0, 2)).toEqual(['true', 'true'])
     expect(wrapper.text()).toContain('已赞')
     expect(wrapper.text()).toContain('已收藏')
+  })
+
+  it('只发图片、正文为空时不渲染空段落，单图按大图展示', async () => {
+    const wrapper = await mountCard(textShare({ media: [image('a', { width: 800, height: 600 })] }))
+    expect(wrapper.find('.forum-entry__text').exists()).toBe(false)
+    expect(wrapper.find('.forum-media--single').exists()).toBe(true)
+    const img = wrapper.find('.forum-media__item img')
+    expect(img.attributes('src')).toBe('/api/media/a')
+    expect(img.attributes('loading')).toBe('lazy')
+  })
+
+  it('多图按网格展示，点击打开预览并能左右切换、循环，ESC 关闭', async () => {
+    const wrapper = await mountCard(textShare({
+      content: '三张图',
+      media: [image('a'), image('b'), image('c')]
+    }))
+    expect(wrapper.findAll('.forum-media__item')).toHaveLength(3)
+
+    await wrapper.findAll('.forum-media__item')[1].trigger('click')
+    expect(wrapper.find('.forum-viewer__image').attributes('src')).toBe('/api/media/b')
+    expect(wrapper.find('.forum-viewer__count').text()).toBe('2 / 3')
+
+    await wrapper.find('.forum-viewer__nav--next').trigger('click')
+    expect(wrapper.find('.forum-viewer__image').attributes('src')).toBe('/api/media/c')
+
+    await wrapper.find('.forum-viewer__nav--next').trigger('click')
+    expect(wrapper.find('.forum-viewer__image').attributes('src')).toBe('/api/media/a')
+    expect(wrapper.find('.forum-viewer__count').text()).toBe('1 / 3')
+
+    await wrapper.find('.forum-viewer__nav--prev').trigger('click')
+    expect(wrapper.find('.forum-viewer__image').attributes('src')).toBe('/api/media/c')
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await flushPromises()
+    expect(wrapper.find('.forum-viewer').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('单图预览没有左右切换按钮和计数，点遮罩可以关闭', async () => {
+    const wrapper = await mountCard(textShare({ media: [image('only')] }))
+    await wrapper.find('.forum-media__item').trigger('click')
+
+    expect(wrapper.find('.forum-viewer').exists()).toBe(true)
+    expect(wrapper.find('.forum-viewer__nav').exists()).toBe(false)
+    expect(wrapper.find('.forum-viewer__count').exists()).toBe(false)
+
+    await wrapper.find('.forum-viewer').trigger('click')
+    expect(wrapper.find('.forum-viewer').exists()).toBe(false)
+  })
+
+  it('视频分享用原生播放器展示', async () => {
+    const wrapper = await mountCard(textShare({ content: '看视频', media: [videoMedia('v1')] }))
+    const video = wrapper.find('.forum-media--video video')
+    expect(video.exists()).toBe(true)
+    expect(video.attributes('src')).toBe('/api/media/v1')
+    expect(video.attributes('controls')).toBeDefined()
+    expect(wrapper.find('.forum-media__item').exists()).toBe(false)
+  })
+
+  it('链接分享也能附带图片，标题与推荐语照常显示', async () => {
+    const wrapper = await mountCard(link({ media: [image('m1')] }))
+    expect(wrapper.find('a.forum-entry__title').text()).toBe('一个网页')
+    expect(wrapper.find('.forum-entry__text').text()).toBe('推荐语')
+    expect(wrapper.find('.forum-media__item img').attributes('src')).toBe('/api/media/m1')
+  })
+
+  it('带媒体时点赞、收藏、评论仍然是前三个操作按钮', async () => {
+    const wrapper = await mountCard(textShare({
+      media: [image('a'), image('b')],
+      likeCount: 2,
+      author: { id: 2, username: 'alice', nickname: 'Alice' }
+    }))
+    const actions = wrapper.findAll('.forum-act')
+    expect(actions[0].text()).toContain('赞')
+    expect(actions[1].text()).toContain('收藏')
+    expect(actions[2].text()).toContain('评论')
   })
 })

@@ -211,3 +211,25 @@ CREATE TABLE IF NOT EXISTS `share_notification` (
   KEY `idx_share` (`share_id`) USING BTREE,
   KEY `idx_comment` (`comment_id`) USING BTREE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='分享通知';
+
+-- 分享媒体：图片/视频文件存放在磁盘（uploads 目录），这里只记录归属与元数据。
+-- token 是随机地址片段，访问地址 /api/media/{token} 不需要登录（与头像同理）；
+-- share_id 为空表示刚上传、还没发布，超过 24 小时会被后台任务清理。
+CREATE TABLE IF NOT EXISTS `share_media` (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '主键ID',
+  `share_id` bigint DEFAULT NULL COMMENT '所属分享ID（share.id）；为空表示未发布',
+  `user_id` bigint NOT NULL COMMENT '上传者ID（users.id）',
+  `type` tinyint NOT NULL COMMENT '1-图片 2-视频',
+  `token` char(32) NOT NULL COMMENT '随机地址片段（32 位十六进制）',
+  `content_type` varchar(40) NOT NULL COMMENT '文件 MIME 类型',
+  `file_size` bigint NOT NULL DEFAULT '0' COMMENT '文件大小（字节）',
+  `width` int DEFAULT NULL COMMENT '图片宽度（像素）',
+  `height` int DEFAULT NULL COMMENT '图片高度（像素）',
+  `sort_order` int NOT NULL DEFAULT '0' COMMENT '在分享内的顺序，从 0 开始',
+  `created_at` datetime DEFAULT CURRENT_TIMESTAMP COMMENT '上传时间',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_token` (`token`),
+  KEY `idx_share` (`share_id`, `sort_order`) USING BTREE,
+  KEY `idx_user` (`user_id`) USING BTREE,
+  KEY `idx_unbound` (`share_id`, `created_at`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='分享媒体';

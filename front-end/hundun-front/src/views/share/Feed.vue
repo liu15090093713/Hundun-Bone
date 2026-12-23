@@ -93,7 +93,7 @@ const goMine = () => {
         <span>我的分享</span>
         <el-icon><Promotion /></el-icon>
       </button>
-      <p class="forum-side-note">新注册的账号 10 分钟后可以发布。只能分享 http 或 https 开头的网址。</p>
+      <p class="forum-side-note">新注册的账号 10 分钟后可以发布。可以分享文字、图片、视频，或 http 或 https 开头的网址。</p>
     </template>
   </ForumShell>
 

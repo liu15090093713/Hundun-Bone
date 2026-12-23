@@ -50,6 +50,34 @@ export const restoreShareAPI = async (id) => {
   return await request.put(`/admin/share/${id}/restore`)
 }
 
+// ---------- 图片 / 视频 ----------
+
+// 选中文件后立即上传，此时还没发布；发布/编辑时再带上返回的 token。
+// type：1-图片 2-视频。大文件走专用超时，onProgress 接收 0~100
+const UPLOAD_TIMEOUT = 300000
+export const uploadShareMediaAPI = async (file, type, onProgress) => {
+  const form = new FormData()
+  form.append('file', file)
+  form.append('type', type)
+  return await request.post('/share/media', form, {
+    // 请求实例默认声明的是 JSON，这里必须改回表单类型；分隔符由浏览器自动补上
+    headers: { 'Content-Type': 'multipart/form-data' },
+    timeout: UPLOAD_TIMEOUT,
+    onUploadProgress: (event) => {
+      if (typeof onProgress !== 'function') return
+      const total = event.total || file.size || 0
+      if (total > 0) {
+        onProgress(Math.min(100, Math.round((event.loaded / total) * 100)))
+      }
+    }
+  })
+}
+
+// 删除刚上传、还没发布的媒体（已发布的媒体要通过编辑分享来移除）
+export const deleteShareMediaAPI = async (token) => {
+  return await request.delete(`/share/media/${token}`)
+}
+
 // ---------- 点赞 / 收藏 ----------
 
 export const likeShareAPI = async (id) => {

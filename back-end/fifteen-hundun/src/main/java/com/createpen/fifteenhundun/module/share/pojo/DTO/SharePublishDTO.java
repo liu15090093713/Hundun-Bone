@@ -4,6 +4,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import java.util.List;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -33,4 +34,8 @@ public class SharePublishDTO {
 
     @Size(max = 2000, message = "内容最多 2000 字")
     private String content;
+
+    /** 发布/编辑时携带的已上传媒体 token；编辑时不传表示不改动媒体 */
+    @Size(max = 9, message = "每条分享最多上传 9 张图片")
+    private List<String> mediaTokens;
 }

@@ -132,6 +132,6 @@ public class GlobalExceptionHandler {
     @ExceptionHandler
     public Result<Void> handleMaxUploadSizeExceededException(MaxUploadSizeExceededException e) {
         log.warn("上传文件过大: {}", e.getMessage());
-        return Result.fail(400, "文件不能超过 5MB");
+        return Result.fail(400, "上传的文件过大，请压缩后再试");
     }
 }

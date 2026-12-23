@@ -3,6 +3,7 @@ package com.createpen.fifteenhundun.module.share.pojo.VO;
 import lombok.Data;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * 分享列表/详情返回给前端的结构（作者信息已组装）
@@ -18,6 +19,8 @@ public class ShareVO {
     private String title;
     private String summary;
     private String content;
+    /** 图片/视频（按展示顺序）；没有附件时为空列表 */
+    private List<ShareMediaVO> media;
     private Integer likeCount;
 
     /** 未删除的评论数（含回复） */

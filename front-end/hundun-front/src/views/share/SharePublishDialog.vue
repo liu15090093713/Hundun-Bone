@@ -1,8 +1,9 @@
 <script setup>
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Link, Loading } from '@element-plus/icons-vue'
 import { previewUrlAPI, publishShareAPI, updateShareAPI } from '@/api/share.js'
+import ShareMediaUploader from '@/views/share/ShareMediaUploader.vue'
 
 /**
  * 分享链接 / 编辑分享的对话框。
@@ -34,6 +35,10 @@ const existingHint = ref('')
 // 自动抓取失败时提醒用户手动填写
 const fetchFailed = ref(false)
 
+// 当前保留的媒体；已有分享里的媒体带 existing=true，移除时不立即删文件，保存时由后端同步
+const media = ref([])
+const uploaderBusy = ref(false)
+
 const form = reactive({
   type: LINK,
   url: '',
@@ -54,7 +59,12 @@ const rules = computed(() => ({
       ]
     : [],
   content: [
-    { required: true, message: isLink.value ? '写一两句推荐语吧' : '请输入内容', trigger: 'blur' },
+    {
+      // 链接分享仍然要写推荐语；纯文字分享带上图片或视频时正文可以为空
+      required: isLink.value || media.value.length === 0,
+      message: isLink.value ? '写一两句推荐语吧' : '请输入内容',
+      trigger: 'blur'
+    },
     { max: contentMax.value, message: `${contentLabel.value}最多 ${contentMax.value} 字`, trigger: 'blur' }
   ]
 }))
@@ -65,8 +75,11 @@ const resetForm = () => {
   form.title = props.share?.title || ''
   form.summary = props.share?.summary || ''
   form.content = props.share?.content || ''
+  const existingMedia = Array.isArray(props.share?.media) ? props.share.media : []
+  media.value = existingMedia.map((m) => ({ ...m, existing: !!props.share }))
   existingHint.value = ''
   fetchFailed.value = false
+  uploaderBusy.value = false
 }
 
 watch(() => props.modelValue, (open) => {
@@ -84,6 +97,10 @@ const schedulePreview = () => {
   if (previewTimer) clearTimeout(previewTimer)
   previewTimer = setTimeout(fetchPreview, 600)
 }
+
+onBeforeUnmount(() => {
+  if (previewTimer) clearTimeout(previewTimer)
+})
 
 const fetchPreview = async () => {
   const url = form.url.trim()
@@ -111,10 +128,17 @@ const buildDto = () => ({
   url: isLink.value ? form.url.trim() : null,
   title: isLink.value ? form.title.trim() : null,
   summary: isLink.value ? form.summary.trim() : null,
-  content: form.content.trim()
+  content: form.content.trim(),
+  // 编辑时也总是传最终列表：空数组表示把媒体全部移除，后端据此删除文件；
+  // 不传才会被后端当成"不改动媒体"
+  mediaTokens: media.value.map((m) => m.token)
 })
 
 const submit = async () => {
+  if (uploaderBusy.value) {
+    ElMessage.warning('图片或视频还在上传，请稍候')
+    return
+  }
   let valid = false
   try {
     valid = await formRef.value.validate()
@@ -195,6 +219,14 @@ const submit = async () => {
           :maxlength="contentMax"
           show-word-limit
           :placeholder="isLink ? '为什么觉得有意思？一两句就好' : '写下想分享的内容'"
+        />
+      </el-form-item>
+
+      <el-form-item label="图片 / 视频">
+        <ShareMediaUploader
+          v-model="media"
+          :disabled="submitting"
+          @busy="uploaderBusy = $event"
         />
       </el-form-item>
     </el-form>

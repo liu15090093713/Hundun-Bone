@@ -8,11 +8,14 @@ import com.createpen.fifteenhundun.module.share.mapper.ShareMapper;
 import com.createpen.fifteenhundun.module.share.mapper.ShareReactionMapper;
 import com.createpen.fifteenhundun.module.share.pojo.DTO.SharePublishDTO;
 import com.createpen.fifteenhundun.module.share.pojo.Entity.Share;
+import com.createpen.fifteenhundun.module.share.pojo.Entity.ShareMedia;
 import com.createpen.fifteenhundun.module.share.pojo.VO.PageResult;
+import com.createpen.fifteenhundun.module.share.pojo.VO.ShareMediaVO;
 import com.createpen.fifteenhundun.module.share.pojo.VO.ShareReactionVO;
 import com.createpen.fifteenhundun.module.share.pojo.VO.ShareRow;
 import com.createpen.fifteenhundun.module.share.pojo.VO.ShareVO;
 import com.createpen.fifteenhundun.module.share.service.SafeUrl;
+import com.createpen.fifteenhundun.module.share.service.ShareMediaService;
 import com.createpen.fifteenhundun.module.share.service.ShareNotificationService;
 import com.createpen.fifteenhundun.module.share.service.ShareService;
 import com.createpen.fifteenhundun.module.user.mapper.UserMapper;
@@ -26,6 +29,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
@@ -56,13 +60,15 @@ public class ShareServiceImpl implements ShareService {
     private final ShareReactionMapper reactionMapper;
     private final UserMapper userMapper;
     private final ShareNotificationService notificationService;
+    private final ShareMediaService mediaService;
 
     public ShareServiceImpl(ShareMapper shareMapper, ShareReactionMapper reactionMapper, UserMapper userMapper,
-                            ShareNotificationService notificationService) {
+                            ShareNotificationService notificationService, ShareMediaService mediaService) {
         this.shareMapper = shareMapper;
         this.reactionMapper = reactionMapper;
         this.userMapper = userMapper;
         this.notificationService = notificationService;
+        this.mediaService = mediaService;
     }
 
     // ---------- 发布 / 修改 / 删除 ----------
@@ -79,14 +85,20 @@ public class ShareServiceImpl implements ShareService {
         if (type == null) {
             throw new ShareException("请选择分享类型");
         }
+        // 先校验并取出本次要绑定的新媒体（归属当前用户、未绑定、数量合法）
+        List<ShareMedia> newMedia = mediaService.resolveNewMedia(userId, dto.getMediaTokens());
+        if (newMedia == null) {
+            newMedia = Collections.emptyList();
+        }
         Share share = new Share();
         share.setUserId(userId);
         share.setType(type);
-        applyContent(share, dto, type);
+        applyContent(share, dto, type, !newMedia.isEmpty());
         share.setStatus(STATUS_NORMAL);
         share.setLikeCount(0);
         shareMapper.insertShare(share);
-        return toVO(requireRow(share.getId()), false, false);
+        mediaService.bindNew(share.getId(), userId, newMedia);
+        return toVO(requireRow(share.getId()), false, false, listMedia(share.getId()));
     }
 
     @Override
@@ -100,16 +112,22 @@ public class ShareServiceImpl implements ShareService {
         if (!Objects.equals(existing.getUserId(), userId)) {
             throw new ShareException("只能修改自己的分享");
         }
+        if (dto == null) {
+            throw new ShareException("内容不能为空");
+        }
         if (dto.getType() != null && !Objects.equals(dto.getType(), existing.getType())) {
             throw new ShareException("不能更改分享类型");
         }
+        List<String> tokens = dto.getMediaTokens();
+        boolean hasMedia = hasMediaAfterEdit(tokens, mediaService.listEntities(id));
         Share share = new Share();
         share.setId(id);
         share.setUserId(userId);
         share.setType(existing.getType());
-        applyContent(share, dto, existing.getType());
+        applyContent(share, dto, existing.getType(), hasMedia);
         shareMapper.updateShareContent(share);
-        return toVO(requireRow(id), false, false);
+        mediaService.sync(id, userId, tokens);
+        return toVO(requireRow(id), false, false, listMedia(id));
     }
 
     @Override
@@ -194,7 +212,7 @@ public class ShareServiceImpl implements ShareService {
     @Override
     public ShareVO requireVisible(Long id) {
         currentUserId();
-        return toVO(requireRow(id), false, false);
+        return toVO(requireRow(id), false, false, listMedia(id));
     }
 
     // ---------- 点赞 / 收藏 ----------
@@ -279,9 +297,10 @@ public class ShareServiceImpl implements ShareService {
     /**
      * 按类型填充内容并做跨字段校验
      *
-     * @param type 发布时取自入参；修改时取自数据库（类型不可改）
+     * @param type     发布时取自入参；修改时取自数据库（类型不可改）
+     * @param hasMedia 这条分享是否带有图片或视频；带媒体时纯文字分享可以不写正文
      */
-    void applyContent(Share target, SharePublishDTO dto, Integer type) {
+    void applyContent(Share target, SharePublishDTO dto, Integer type, boolean hasMedia) {
         if (dto == null) {
             throw new ShareException("内容不能为空");
         }
@@ -295,6 +314,7 @@ public class ShareServiceImpl implements ShareService {
             target.setTitle(trimToNull(dto.getTitle()));
             target.setSummary(trimToNull(dto.getSummary()));
             target.setContent(content);
+            // 链接分享仍然要写一句推荐语，附件只是补充
             if (content == null) {
                 throw new ShareException("请写一两句推荐语");
             }
@@ -306,15 +326,28 @@ public class ShareServiceImpl implements ShareService {
             target.setTitle(null);
             target.setSummary(null);
             target.setContent(content);
-            if (content == null) {
+            if (content == null && !hasMedia) {
                 throw new ShareException("请输入内容");
             }
-            if (content.length() > TEXT_MAX) {
+            if (content != null && content.length() > TEXT_MAX) {
                 throw new ShareException("内容最多 " + TEXT_MAX + " 字");
             }
         } else {
             throw new ShareException("分享类型不合法");
         }
+    }
+
+    /** 编辑后是否还有媒体：不传 mediaTokens 表示保持不变，传了则以列表里是否有非空 token 为准 */
+    static boolean hasMediaAfterEdit(List<String> tokens, List<ShareMedia> existing) {
+        if (tokens == null) {
+            return existing != null && !existing.isEmpty();
+        }
+        for (String token : tokens) {
+            if (token != null && !token.isBlank()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     static boolean isInCooldown(User user, LocalDateTime now) {
@@ -329,7 +362,7 @@ public class ShareServiceImpl implements ShareService {
         return new ShareReactionVO(liked, favorited, row.getLikeCount());
     }
 
-    /** 为当前用户补充"是否点赞 / 是否收藏"标记 */
+    /** 为当前用户补充"是否点赞 / 是否收藏"标记，并批量带上媒体 */
     private List<ShareVO> decorate(List<ShareRow> rows) {
         if (rows == null || rows.isEmpty()) {
             return Collections.emptyList();
@@ -338,12 +371,23 @@ public class ShareServiceImpl implements ShareService {
         List<Long> ids = rows.stream().map(ShareRow::getId).toList();
         Set<Long> liked = new HashSet<>(reactionMapper.selectLikedShareIds(userId, ids));
         Set<Long> favorited = new HashSet<>(reactionMapper.selectFavoriteShareIds(userId, ids));
+        Map<Long, List<ShareMediaVO>> mediaMap = mediaService.mapByShares(ids);
+        if (mediaMap == null) {
+            mediaMap = Collections.emptyMap();
+        }
+        Map<Long, List<ShareMediaVO>> finalMediaMap = mediaMap;
         return rows.stream()
-                .map(row -> toVO(row, liked.contains(row.getId()), favorited.contains(row.getId())))
+                .map(row -> toVO(row, liked.contains(row.getId()), favorited.contains(row.getId()),
+                        finalMediaMap.get(row.getId())))
                 .toList();
     }
 
-    private static ShareVO toVO(ShareRow row, boolean liked, boolean favorited) {
+    private List<ShareMediaVO> listMedia(Long shareId) {
+        List<ShareMediaVO> list = mediaService.listByShare(shareId);
+        return list == null ? Collections.emptyList() : list;
+    }
+
+    private static ShareVO toVO(ShareRow row, boolean liked, boolean favorited, List<ShareMediaVO> media) {
         ShareVO vo = new ShareVO();
         vo.setId(row.getId());
         vo.setUserId(row.getUserId());
@@ -352,6 +396,7 @@ public class ShareServiceImpl implements ShareService {
         vo.setTitle(row.getTitle());
         vo.setSummary(row.getSummary());
         vo.setContent(row.getContent());
+        vo.setMedia(media == null ? Collections.emptyList() : media);
         vo.setLikeCount(row.getLikeCount());
         vo.setCommentCount(row.getCommentCount() == null ? 0 : row.getCommentCount());
         vo.setLiked(liked);

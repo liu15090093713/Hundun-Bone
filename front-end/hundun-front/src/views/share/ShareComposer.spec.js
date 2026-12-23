@@ -2,10 +2,14 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ElMessage } from 'element-plus'
 import ShareComposer from '@/views/share/ShareComposer.vue'
-import { publishShareAPI } from '@/api/share.js'
+import { publishShareAPI, uploadShareMediaAPI } from '@/api/share.js'
 
-vi.mock('element-plus', () => ({ ElMessage: { success: vi.fn() } }))
-vi.mock('@/api/share.js', () => ({ publishShareAPI: vi.fn() }))
+vi.mock('element-plus', () => ({ ElMessage: { success: vi.fn(), warning: vi.fn() } }))
+vi.mock('@/api/share.js', () => ({
+  publishShareAPI: vi.fn(),
+  uploadShareMediaAPI: vi.fn(),
+  deleteShareMediaAPI: vi.fn()
+}))
 
 const stubs = { ElIcon: true, 'el-icon': true }
 const mountComposer = async () => {
@@ -15,6 +19,12 @@ const mountComposer = async () => {
 }
 const type = async (wrapper, value) => {
   await wrapper.find('textarea').setValue(value)
+}
+const pickImage = async (wrapper, file) => {
+  const input = wrapper.findAll('input[type="file"]')[0]
+  Object.defineProperty(input.element, 'files', { value: [file], configurable: true })
+  await input.trigger('change')
+  await flushPromises()
 }
 
 beforeEach(() => {
@@ -92,5 +102,46 @@ describe('ShareComposer', () => {
   it('内容有长度上限，不会提交超长文字', async () => {
     const wrapper = await mountComposer()
     expect(Number(wrapper.find('textarea').attributes('maxlength'))).toBe(2000)
+  })
+
+  it('只发一张图片、不写文字也能发布，提交时带上媒体 token', async () => {
+    uploadShareMediaAPI.mockResolvedValue({ data: { token: 't1', url: '/api/media/t1', type: 1 } })
+    publishShareAPI.mockResolvedValue({ data: { id: 9, type: 2, content: '' } })
+    const wrapper = await mountComposer()
+
+    await pickImage(wrapper, new File(['x'], 'shot.png', { type: 'image/png' }))
+    expect(wrapper.find('button[type="submit"]').element.disabled).toBe(false)
+
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    expect(publishShareAPI).toHaveBeenCalledWith({ type: 2, content: '', mediaTokens: ['t1'] })
+    expect(wrapper.find('button[type="submit"]').element.disabled).toBe(true)
+    expect(wrapper.emitted('published')[0][0]).toMatchObject({ id: 9 })
+  })
+
+  it('图片还在上传时不能发布，上传完成后才可以', async () => {
+    let resolveUpload
+    uploadShareMediaAPI.mockImplementation(() => new Promise((resolve) => { resolveUpload = resolve }))
+    const wrapper = await mountComposer()
+    await type(wrapper, '带图')
+
+    await pickImage(wrapper, new File(['x'], 'shot.png', { type: 'image/png' }))
+    expect(wrapper.find('button[type="submit"]').element.disabled).toBe(true)
+
+    resolveUpload({ data: { token: 't2', url: '/api/media/t2', type: 1 } })
+    await flushPromises()
+    expect(wrapper.find('button[type="submit"]').element.disabled).toBe(false)
+  })
+
+  it('在输入框里粘贴截图会直接上传', async () => {
+    uploadShareMediaAPI.mockResolvedValue({ data: { token: 'p1', url: '/api/media/p1', type: 1 } })
+    const wrapper = await mountComposer()
+    const file = new File(['x'], 'paste.png', { type: 'image/png' })
+
+    await wrapper.find('textarea').trigger('paste', { clipboardData: { files: [file] } })
+    await flushPromises()
+
+    expect(uploadShareMediaAPI).toHaveBeenCalledWith(file, 1, expect.any(Function))
   })
 })

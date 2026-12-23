@@ -11,9 +11,9 @@ spring:
       add-mappings: false
   servlet:
     multipart:
-      # 头像上传：原图最多 5MB（服务层还会再校验一次）
-      max-file-size: 5MB
-      max-request-size: 6MB
+      # 视频最大 100MB，这里留一点表单字段余量；头像仍在业务层限制 5MB，图片限制 10MB
+      max-file-size: 100MB
+      max-request-size: 110MB
   datasource:
     url: ${fifteen-hundun.mysql.url}
     username: ${fifteen-hundun.mysql.username}
@@ -43,6 +43,10 @@ app:
   cors:
     # 允许携带凭证的跨域来源，多个用英文逗号分隔
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5577,http://127.0.0.1:5577}
+fifteen-hundun:
+  media:
+    # 分享图片/视频的存放目录；相对路径按进程工作目录解析（local/start.bat 下即 local/run/uploads）
+    dir: ${MEDIA_DIR:uploads}
   security:
     # 只有部署在可信反向代理后面时才设为 true，否则 X-Forwarded-For 可被伪造
     trust-proxy-headers: ${TRUST_PROXY_HEADERS:false}
